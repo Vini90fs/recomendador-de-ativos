@@ -204,7 +204,7 @@ def test_toda_regra_disparada_cita_secao_e_nome(regras, parametros):
                  "indexador": "cdi", "percentual_cdi": 1.25, "vencimento_ano": 2029}, regras, parametros, ANO_REFERENCIA)
     assert [(x["secao"], x["nome"]) for x in r["regras_disparadas"]] == [
         ("4.3", "O FGC não é carta branca"),
-        ("4.3", "Varal de vencimentos: começa em 2 anos, um vencimento por ano"),
+        ("4.3", "Varal de vencimentos: começa no prazo mínimo, um vencimento por ano"),
     ]
 
 

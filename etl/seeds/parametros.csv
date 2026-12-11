@@ -33,3 +33,7 @@ fii_min_regioes,3,int,Multi-multi-multi: mínimo de estados (4.5)
 fii_max_inquilinos_unico,1,int,FII com este número de inquilinos ou menos é de inquilino único (4.5)
 pct_min_tijolo_carteira,0.50,float,A carteira de FIIs nunca tem menos que esta fração em tijolo (4.5)
 pct_max_renda_variavel,0.30,float,Referência de renda variável na carteira: 70/30 (4.1)
+alocacao_rf_pos,0.40,float,Referência da renda fixa em pós-fixado (4.3)
+alocacao_rf_ipca,0.40,float,Referência da renda fixa em IPCA+ (4.3)
+alocacao_rf_pre,0.20,float,Referência da renda fixa em prefixado (4.3)
+liquidez_referencia_longo_prazo_dias,30,int,Escada de liquidez: liquidez de referência para prazos a partir de varal_min_anos (4.4); usada no texto da regra

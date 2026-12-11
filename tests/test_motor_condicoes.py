@@ -1,7 +1,11 @@
 """Gramática das condições e integridade dos seeds: entradas e saídas esperadas."""
+import re
+
 import pytest
 
 from src.engine import RegraInvalida, avaliar_condicao, validar
+from src.engine.derivados import CAMPOS_DERIVADOS
+from src.engine.entrada import _CONVERSORES as CAMPOS_ENTRADA
 
 PARAMS = {"lista": ["S1"], "limite": 10}
 
@@ -55,6 +59,27 @@ def test_seeds_sao_validos(regras, parametros):
 
 def test_seeds_cobrem_todas_as_secoes_da_filosofia(regras):
     assert {r["secao"] for r in regras} == {"4.1", "4.2", "4.3", "4.4", "4.5", "4.6"}
+
+
+def _numeros_fixos(texto: str) -> list[str]:
+    sem_placeholders = re.sub(r"\{[^}]*\}", "", texto or "")
+    sem_secoes = re.sub(r"\b4\.[1-6]\b", "", sem_placeholders)
+    # "12 meses" é a janela fixa do campo rentab_vs_cdi_12m, não um parâmetro.
+    sem_janela = sem_secoes.replace("12 meses", "")
+    return re.findall(r"\d+", sem_janela)
+
+
+def test_textos_das_regras_sem_numero_fixo(regras):
+    achados = {(r["regra_id"], col): _numeros_fixos(r.get(col))
+               for r in regras for col in ("nome", "mensagem", "alternativa", "objetivo")}
+    assert {k: v for k, v in achados.items() if v} == {}
+
+
+def test_placeholders_das_regras_existem(regras, parametros):
+    conhecidos = set(parametros) | set(CAMPOS_ENTRADA) | set(CAMPOS_DERIVADOS)
+    usados = {(r["regra_id"], nome) for r in regras for col in ("mensagem", "alternativa")
+              for nome in re.findall(r"\{(\w+)", r.get(col) or "")}
+    assert {u for u in usados if u[1] not in conhecidos} == set()
 
 
 def test_validar_aponta_erros():
