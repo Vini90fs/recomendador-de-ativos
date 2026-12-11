@@ -66,7 +66,9 @@ README.md
 
 **Combinação:** `nao_recomenda` > `recomenda_com_condicao` > `recomenda`. A resposta lista **todas** as regras que dispararam (id, seção, nome, efeito, mensagem, alternativa) e, se não recomenda, a `alternativa` da regra `nao_recomenda` de menor prioridade. O `objetivo` vem da regra de menor prioridade, entre as do efeito vencedor, que tem objetivo (nenhum se não recomenda). Sem nenhuma regra disparada: veredito `sem_regra_aplicavel`, nunca um veredito inventado.
 
-**API:** `src.engine.avaliar(caracteristicas, regras, parametros, ano_referencia)` -> `{veredito, objetivo, regras_disparadas, alternativa, caracteristicas}`. `regras_de_linhas` / `parametros_de_linhas` convertem as linhas das tabelas; `validar` lista erros de configuração.
+**Dado ausente:** nunca gera `recomenda` pleno. Risco de crédito ausente → `nao_recomenda`; dado de caracterização ausente → `recomenda_com_condicao`; a mensagem começa com "Não encontrei dados de X na base". Regra que é síntese (não frase do enunciado) se chama "Regra derivada (seção): …". Textos de regra não têm número fixo que corresponda a parâmetro: usam `{param}`.
+
+**API:** `src.engine.carregar(linhas_regras, linhas_parametros)` -> `(regras, parametros)`: converte, valida e levanta `ConfiguracaoInvalida` com todos os erros (erro de configuração, nunca do usuário). `src.engine.avaliar(caracteristicas, regras, parametros, ano_referencia)` -> `{veredito, objetivo, regras_disparadas, alternativa, caracteristicas, campos_ignorados}`: nunca lança exceção por dado de entrada; campo de tipo errado ou ilegível vira `None` e aparece em `campos_ignorados`.
 
 ## 6. Como trabalhar
 

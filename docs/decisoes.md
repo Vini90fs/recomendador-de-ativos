@@ -70,14 +70,37 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ## Decisões de implementação (consequências do contrato, para revisão)
 
-- **Emissor fora da base = não é banco grande** (`R43_FGC_NAO_E_CARTA_BRANCA` dispara com `emissor_segmento` nulo). A filosofia aceita só bancos grandes, e um emissor não identificado não prova o porte. A mensagem diz "segmento: não informado". O mesmo vale para crédito privado sem segmento.
+- **Emissor fora da base = não recomenda:** desde D10, isso fica numa regra própria, `R43_FGC_EMISSOR_SEM_DADOS`, com a mensagem "Não encontrei dados do emissor…". `R43_FGC_NAO_E_CARTA_BRANCA` passou a disparar só quando o segmento é conhecido e não é de banco grande. O mesmo vale para crédito privado (`R43_CREDITO_PRIVADO_SEM_DADOS`).
 - **Prazo do IR por ano:** `prazo_dias = anos_ate_vencimento × 365`, porque a entrada costuma trazer só o ano. Um título que vence no ano seguinte cai na faixa de 17,5%.
 - **Equivalente bruto só para isentos com `percentual_cdi`.** Isentos prefixados ou IPCA+ já são barrados por D3 quando são bancários, e a função `equivalente_bruto` aceita qualquer taxa se a Fase 5 precisar.
 - **Regras de carteira** (ordem de alocação 4.1, 70/30 4.1, 40/40/20 4.3, um vencimento por ano 4.3, levar ao vencimento 4.3, ≥ 50% em tijolo 4.5): o motor avalia um ativo, não uma carteira. Por isso elas entram como texto da condição ou da mensagem nas regras da classe (`R43_VARAL`, `R43_IPCA_LONGO_PRAZO`, `R45_MINIMO_TIJOLO`, `R46_FILTROS_ACAO`), não como bloqueio.
 - **FII de papel e de infraestrutura** recomendam com condição (≥ 50% em tijolo na carteira). O multi-multi-multi é aplicado só a FII de tijolo. FII híbrido ou de tipo desconhecido não tem regra própria e cai em `sem_regra_aplicavel`, exceto pela regra de inquilino único.
 - **Ação sempre recomenda com condição** (`R46_FILTROS_ACAO`). Os três filtros (qualidade do ativo, da gestão e preço) não têm limite numérico no enunciado. Inventar um P/L ou ROE de corte seria decidir por conta própria.
 - **Tesouro Selic** entra no varal como qualquer título público. A frase "pós entra por CDB" foi lida como restrição a títulos bancários (D3), não como proibição do Tesouro Selic.
-- **Escada de liquidez (4.4):** para prazo de 2 anos ou mais, nenhuma liquidez é barrada. "Menos liquidez" é permissão, não exigência. Nesse caso a regra que se aplica é "prefere-se renda fixa direta" (`R44_PREFERE_RF_DIRETA`).
+- **Escada de liquidez (4.4):** para prazo a partir de `varal_min_anos`, nenhuma liquidez é barrada. "Menos liquidez" é permissão, não exigência. Nesse caso a regra que se aplica é "prefere-se renda fixa direta" (`R44_PREFERE_RF_DIRETA`).
+
+### D11. Objetivo do fundo de renda fixa (P9, P10)
+- **Decisão:**
+  - `R44_FUNDO_RF_ACIMA_DO_PISO` deixou de ter objetivo próprio (o anterior, "objetivos com data", fui eu que escolhi).
+  - Com `prazo_objetivo_anos ≥ varal_min_anos`, `R44_PREFERE_RF_DIRETA` (prioridade 49, antes da 50 do fundo acima do piso) define o objetivo como "varal de vencimentos", com a condição de preferir renda fixa direta.
+  - Sem prazo informado, o objetivo vem da escada de liquidez da 4.4: até `liquidez_max_objetivo_com_data_dias` dá "objetivos com data" (`R44_ESCADA_LIQUIDEZ_CURTA`); acima disso dá "varal de vencimentos" (`R44_ESCADA_LIQUIDEZ_LONGA`).
+  - Quando o prazo é informado, ele manda: um fundo D+2 pedido para 4 anos sai com objetivo "varal".
+- **Descartada:** fundo sem objetivo quando não há prazo. **Motivo:** o enunciado pede objetivo em toda resposta, e a escada de liquidez é o critério que a própria 4.4 dá.
+- **Ponto aberto:** entre D+6 e D+29 a escada do enunciado não fala nada. Tratei como prazo longo (passa de "alguns dias"). O texto da regra cita a referência de D+30 (`liquidez_referencia_longo_prazo_dias`).
+
+### D12. Entrada ilegível e configuração inválida (P5, P6)
+- **Entrada:** `src/engine/entrada.py` confere o tipo de cada campo do contrato. Texto onde se espera número vira ausente, inclusive texto numérico como `"2029"`, porque converter texto é papel do parser (Fase 5) e o motor não adivinha. O mesmo vale para vencimento não numérico, NaN, booleano em campo numérico e não-booleano em `isento_ir`. A resposta lista esses campos em `campos_ignorados`, e o motor nunca lança exceção por dado de entrada.
+- **Configuração:** `carregar()` converte e valida `gold.regras` e `gold.parametros` e levanta `ConfiguracaoInvalida` com a lista de erros. Ele confere: JSON da condição, prioridade inteira, `ativa` booleana, efeito válido, operador conhecido, parâmetro citado existente, `in`/`nin` com lista, alternativa obrigatória em `nao_recomenda` e os parâmetros que o próprio motor usa (tabela de IR com uma única faixa final, `dias_por_ano`, alíquota padrão). Os erros de conversão aparecem antes da validação semântica.
+- **Descartada:** validar a cada `avaliar()`. **Motivo:** a configuração é carregada uma vez. Erro de configuração precisa parar a carga, e não aparecer como resposta para um ativo.
+
+### D13. Textos das regras (P1, P2, P3, P8)
+- Nenhum nome, mensagem, alternativa ou objetivo de regra tem número que corresponda a um parâmetro. Números aparecem só via `{param}`. As exceções são as referências de seção ("4.3") e a janela fixa "12 meses" do campo `rentab_vs_cdi_12m`.
+- Parâmetros novos: `alocacao_rf_pos`, `alocacao_rf_ipca`, `alocacao_rf_pre` (40/40/20) e `liquidez_referencia_longo_prazo_dias` (30, usado só no texto).
+- Mensagens afirmam só o que vem dos dados ou dos parâmetros. Exemplo: a mensagem do FGC não diz mais "taxa acima do mercado reflete o risco".
+- Garantia por teste: não há número fixo nos textos, e todo `{placeholder}` existe como parâmetro ou campo.
+
+### D14. Regras derivadas (P11, P12, P13)
+- Regra que é síntese minha, e não frase do enunciado, tem nome "Regra derivada (seção): …". São 10 regras, conferidas por teste.
 
 ## Fora desta fase
 
