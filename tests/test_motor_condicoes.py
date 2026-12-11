@@ -101,6 +101,17 @@ def test_regra_de_dado_ausente_nunca_recomenda_pleno(regras):
     assert plenas == set()
 
 
+def test_regras_derivadas_citam_a_propria_secao(regras):
+    derivadas = {r["regra_id"]: (r["secao"], r["nome"]) for r in regras if r["nome"].startswith("Regra derivada")}
+    assert {rid for rid, (secao, nome) in derivadas.items() if secao not in nome.split(":")[0]} == set()
+    assert set(derivadas) == {
+        "R43_ANTES_DO_VARAL", "R43_FGC_EMISSOR_SEM_DADOS", "R43_INDEXADOR_AUSENTE",
+        "R43_CREDITO_PRIVADO_SEM_DADOS", "R43_VENCIMENTO_AUSENTE", "R43_ISENTO_SEM_TAXA",
+        "R44_FUNDO_RF_ACIMA_DO_PISO", "R44_FUNDO_SEM_DADOS",
+        "R45_TIJOLO_SEM_DIVERSIFICACAO", "R45_DIVERSIFICACAO_NAO_VERIFICADA",
+    }
+
+
 def test_validar_aponta_erros():
     regras = [
         {"regra_id": "A", "secao": "4.3", "nome": "n", "efeito": "nao_recomenda", "mensagem": "m",
