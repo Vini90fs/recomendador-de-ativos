@@ -140,7 +140,7 @@ CASOS = [
         {"classe": "fundo", "classe_fundo": "renda_fixa", "historico_anos": 9, "liquidez_dias": 30,
          "rentab_vs_cdi_12m": 1.06, "prazo_objetivo_anos": 0},
         "nao_recomenda", None,
-        {"R44_ESCADA_RESERVA", "R44_FUNDO_RF_ACIMA_DO_PISO"},
+        {"R42_RESERVA_SO_PRODUTOS_ACEITOS", "R44_ESCADA_RESERVA", "R44_FUNDO_RF_ACIMA_DO_PISO"},
         id="fundo_rf_d30_pedido_para_reserva"),
     pytest.param(
         {"classe": "fundo", "classe_fundo": "renda_fixa", "historico_anos": 9, "liquidez_dias": 30,

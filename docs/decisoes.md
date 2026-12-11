@@ -50,6 +50,13 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Decisão:** usa `aliquota_ir_padrao_sem_vencimento = 0,15`, a faixa mais baixa, e marca `aliquota_ir_suposta = true` na mensagem.
 - **Descartada:** usar 22,5% ou não calcular. **Motivo:** 15% dá o menor equivalente bruto, ou seja, a comparação mais conservadora contra o isento. Não calcular tiraria a informação da tela.
 
+## Correções da revisão da Fase 1 (11/12/2026)
+
+### D9. Reserva de emergência só aceita os dois produtos da 4.2 (P14)
+- **Decisão:** quando o objetivo é a reserva (`prazo_objetivo_anos = prazo_reserva_anos`), `R42_RESERVA_SO_PRODUTOS_ACEITOS` dá "não recomenda" para tudo que não seja (a) CDB de liquidez diária de banco grande ou (b) fundo DI D+0 de instituição grande, com a alternativa da reserva. Isso inclui CDB sem liquidez diária, CDB de liquidez desconhecida, fundo de renda fixa que não é DI e renda variável.
+- **Caso do Tesouro (inclusive Tesouro Selic):** pedido para a reserva, recebe "não recomenda". A 4.2 lista só os dois produtos acima, e o Tesouro Selic liquida em D+1 e tem marcação a mercado na venda antecipada. Fora da reserva, o Tesouro continua no varal (`R43_VARAL`).
+- **Descartada:** aceitar o Tesouro Selic na reserva por ser título de governo. **Motivo:** a 4.2 fecha a lista ("fica em fundo DI … ou em CDB …"), e ampliar seria decidir pela casa.
+
 ## Decisões de implementação (consequências do contrato, para revisão)
 
 - **Emissor fora da base = não é banco grande** (`R43_FGC_NAO_E_CARTA_BRANCA` dispara com `emissor_segmento` nulo). A filosofia aceita só bancos grandes, e um emissor não identificado não prova o porte. A mensagem diz "segmento: não informado". O mesmo vale para crédito privado sem segmento.
