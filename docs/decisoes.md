@@ -68,7 +68,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Descartada:** tratar todo dado ausente como "não recomenda". **Motivo:** isso puniria ativos bons só porque o ETL ou o texto não trouxeram um campo descritivo. O risco de crédito é a exceção, porque a 4.3 só aceita emissor comprovadamente grande.
 - **Lacunas encontradas ao aplicar o critério:** antes desta correção, um CDB sem indexador e um isento sem taxa saíam "recomenda" pleno, e um título sem vencimento caía em "sem regra aplicável". Os três agora dão "recomenda com condição".
 
-## Decisões de implementação (consequências do contrato, para revisão)
+## Decisões de implementação (consequências do contrato; aprovadas pelo usuário em 11/12/2026)
 
 - **Emissor fora da base = não recomenda:** desde D10, isso fica numa regra própria, `R43_FGC_EMISSOR_SEM_DADOS`, com a mensagem "Não encontrei dados do emissor…". `R43_FGC_NAO_E_CARTA_BRANCA` passou a disparar só quando o segmento é conhecido e não é de banco grande. O mesmo vale para crédito privado (`R43_CREDITO_PRIVADO_SEM_DADOS`).
 - **Prazo do IR por ano:** `prazo_dias = anos_ate_vencimento × 365`, porque a entrada costuma trazer só o ano. Um título que vence no ano seguinte cai na faixa de 17,5%.
@@ -109,3 +109,30 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Exceção da 4.4** ("fundo só é melhor que o ativo direto para valor financeiro pequeno ou ativo que pessoa física não compra direto, ex.: FIDC"): não implementada. O motor não recebe o valor a investir, e não há classe FIDC tratada. Fundo de renda fixa para prazo de 2 anos ou mais recebe só a condição de comparar com renda fixa direta (`R44_PREFERE_RF_DIRETA`).
 - **Previdência e dólar (4.1, ordem de alocação):** sem classe nem regra. Caem em `sem_regra_aplicavel`.
 - **Filtros quantitativos de ação (4.6):** ver acima.
+
+## Fase 2: ETL macro e Tesouro (11/12/2026, aprovadas pelo usuário)
+
+### D15. CSV dos seeds × UPDATE em `gold.regras` / `gold.parametros`
+- **Decisão:** `etl/seeds/regras.csv` e `etl/seeds/parametros.csv` são a fonte de verdade. A cada execução, o ETL valida os CSVs com `src.engine.carregar()` e regrava as duas tabelas inteiras.
+- **Consequência:** um `UPDATE` feito direto na tabela (por exemplo, numa demonstração) vale até a próxima execução do ETL. Para a mudança ser permanente, altera-se o CSV e roda-se o ETL. Em nenhum dos dois casos é preciso mexer em código.
+- **Descartada:** `MERGE` que só insere chaves novas, em que a tabela vence o CSV. **Motivo:** teria duas fontes de verdade, e o repositório deixaria de reproduzir o estado do banco.
+
+### D16. Início do histórico: 2016-01-01
+- **Decisão:** as séries do SGS são baixadas a partir de 2016-01-01. A data é o parâmetro `data_inicio` do Job e pode ser trocada sem mexer em código. O SGS aceita no máximo 10 anos por consulta em série diária, então o download é feito em janelas.
+- **Motivo:** cobre os 36 meses do gráfico e, na Fase 3, os 5 anos de histórico mínimo de fundo (`historico_min_anos_fundo`), com folga.
+- O CSV do Tesouro vem inteiro (desde 2004) e fica inteiro na bronze e na silver. A gold de histórico também começa em `data_inicio`.
+
+### D17. Rentabilidade de títulos com juros semestrais
+- **Decisão:** em `gold.tesouro_rentabilidade`, a rentabilidade de 12, 24 e 36 meses fica `null` para títulos que pagam cupom (`paga_cupom = true` em `etl/seeds/ref_tesouro_tipos.csv`). Também fica `null` quando não há histórico na janela.
+- **Motivo:** o PU cai a cada cupom pago. A variação do PU sem os cupons subestimaria a rentabilidade, e reinvestir os cupons exigiria a agenda de pagamentos, que não temos.
+- O histórico de taxa e PU desses títulos continua em `gold.tesouro_historico`, para o app desenhar o gráfico da taxa. Taxa, vencimento e indexador continuam em `gold.tesouro_titulos`.
+
+### D18. Checagens de qualidade: FALHA trava a gold
+- **Decisão:** cada notebook grava o resultado das suas checagens em `gold.dq_checks`, com resultado `OK`, `AVISO` ou `FALHA`, e mantém só a última execução de cada tabela. Se houver `FALHA`, o notebook dá `raise` **depois** de gravar as checagens e **antes** de gravar a tabela gold. O Job termina em erro e a gold anterior fica intacta.
+- **FALHA:** chave duplicada na silver ou na gold; CDI ou Selic ≤ 0; PU ≤ 0.
+- **AVISO:**
+  - duplicata na bronze, que é removida na silver;
+  - buraco no histórico acima do limite;
+  - IPCA negativo, porque deflação acontece de verdade;
+  - taxa do Tesouro negativa.
+- **Não é erro:** `taxa_compra = 0` no Tesouro, que significa título fora de oferta.
