@@ -1,5 +1,6 @@
 """Download das fontes públicas. Qualquer falha levanta FonteIndisponivel (regra 7 do CLAUDE.md):
-o notebook não captura, o Job termina em erro e nada é gravado pela metade."""
+o notebook não captura e o Job termina em erro. Nenhuma tabela fica pela metade; se uma etapa
+falha, as anteriores já foram regravadas e as seguintes não rodam."""
 from __future__ import annotations
 
 import time

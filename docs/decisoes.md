@@ -142,8 +142,8 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ### D19. Referência dos tipos de título do Tesouro (`etl/seeds/ref_tesouro_tipos.csv`)
 - **Decisão:** o mapeamento tipo de título → `indexador`, `paga_cupom`, `benchmark`, `classe`, `emissor_segmento` e `isento_ir` fica num seed com a fonte no cabeçalho. O ETL nunca decide por título, só por tipo. Um tipo novo no CSV do Tesouro faz o ETL falhar (regra 7).
-- **Educa+ e Renda+:** `paga_cupom = true`, por conservadorismo. Pagam renda mensal depois da data de conversão, e o PU deixa de medir rentabilidade. A rentabilidade fica null, como em D17.
-- **Prefixado comparado ao CDI.** A seção 2 do CLAUDE.md não define o benchmark do prefixado; o CDI é o custo de oportunidade do pós-fixado. IGPM+ fica sem benchmark, porque o IGP-M não é carregado.
+- **Educa+ e Renda+:** `paga_cupom = true`, por conservadorismo. Pagam renda mensal depois da data de conversão, e o PU deixa de medir rentabilidade. A rentabilidade fica null, como em D17. *(Decisão do Claude Code, aprovada pelo usuário em 11/12/2026.)*
+- **Prefixado comparado ao CDI.** A seção 2 do CLAUDE.md não define o benchmark do prefixado; o CDI é o custo de oportunidade do pós-fixado. IGPM+ fica sem benchmark, porque o IGP-M não é carregado. *(Decisão do Claude Code, aprovada pelo usuário em 11/12/2026.)*
 - **`liquidez_dias` do Tesouro não foi incluído.** Não encontrei fonte verificável (o site do Tesouro Direto respondeu 403 ao acesso automatizado), e a regra 7 proíbe inventar. O campo fica ausente. Nenhuma regra atual de Tesouro depende dele (a reserva aceita só os dois produtos da 4.2, D9).
 - **Nome do título** = tipo + ano de vencimento do CSV (ex.: "Tesouro IPCA+ 2035"). Se o mesmo tipo tiver dois vencimentos no mesmo ano, o nome leva a data completa. **Limitação:** para Renda+ e Educa+, o ano do CSV é o do último pagamento, não o ano do nome comercial (Renda+ "2065" aparece como 2084).
 - **`rentabilidade` de benchmark:** a janela termina no último dado da série. Para o IPCA, que é mensal, isso dá meses cheios (o último IPCA publicado), não a data exata do título.
