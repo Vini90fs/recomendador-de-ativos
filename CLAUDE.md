@@ -28,6 +28,7 @@ Contexto permanente para o Claude Code. Leia este arquivo e `desafio-tecnico-rec
 
 - Python 3.11. Databricks Free Edition, Unity Catalog: catálogo `arko`, schemas `bronze`, `silver`, `gold`.
 - ETL em notebooks formato fonte `.py` na pasta `etl/`, orquestrados por um Job (definição versionada no repo) e um `etl/00_run_all.py` que reconstrói tudo do zero.
+- **Notebooks de ETL falham (`raise`) quando uma fonte falha** (rede, HTTP diferente de 200, formato inesperado, arquivo vazio), para o Job terminar em erro e nada ser gravado pela metade. Só o notebook de teste de fontes (`etl/_smoke_fontes.py`) pode engolir exceção, porque o papel dele é reportar o status de cada fonte.
 - App: Streamlit + `databricks-sql-connector` + plotly.
 - Testes: pytest. O motor de regras é Python puro, testável sem Databricks (recebe regras e características como dados).
 
