@@ -1,0 +1,20 @@
+# Referência: tipos de título do Tesouro Direto -> características usadas pelo motor e pelo app.
+# Fonte dos tipos: coluna "Tipo Titulo" de PrecoTaxaTesouroDireto.csv, dataset "Taxas dos Títulos Ofertados pelo Tesouro Direto"
+#   (https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto), conferido em 11/12/2026: 8 tipos.
+# classe / emissor / emissor_segmento / isento_ir: todo título do Tesouro Direto é emitido pelo Tesouro Nacional (governo) e tributado pela
+#   tabela regressiva de IR; emissor_segmento = governo segue a convenção da seção 5 do CLAUDE.md.
+# indexador: lido do próprio nome do tipo (Selic, Prefixado, IPCA+, IGPM+); Educa+ e Renda+ são atrelados ao IPCA.
+# paga_cupom: true para "com Juros Semestrais" (nome do tipo) e para Educa+ / Renda+, que pagam renda mensal depois da data de conversão
+#   (conservador: o PU deixa de medir rentabilidade quando há fluxo intermediário; ver decisoes.md D17).
+# benchmark: série de gold.benchmarks para comparar a rentabilidade (CLAUDE.md seção 2: CDI para pós, IPCA para IPCA+); prefixado comparado ao CDI;
+#   IGPM+ sem benchmark (IGP-M não é carregado).
+# Um tipo novo no CSV do Tesouro que não esteja aqui faz o ETL falhar (regra 7 do CLAUDE.md).
+tipo_titulo,tipo,classe,emissor,emissor_segmento,isento_ir,indexador,paga_cupom,benchmark
+Tesouro Selic,tesouro_selic,tesouro,Tesouro Nacional,governo,false,selic,false,cdi
+Tesouro Prefixado,tesouro_prefixado,tesouro,Tesouro Nacional,governo,false,prefixado,false,cdi
+Tesouro Prefixado com Juros Semestrais,tesouro_prefixado_juros_semestrais,tesouro,Tesouro Nacional,governo,false,prefixado,true,cdi
+Tesouro IPCA+,tesouro_ipca,tesouro,Tesouro Nacional,governo,false,ipca,false,ipca
+Tesouro IPCA+ com Juros Semestrais,tesouro_ipca_juros_semestrais,tesouro,Tesouro Nacional,governo,false,ipca,true,ipca
+Tesouro IGPM+ com Juros Semestrais,tesouro_igpm_juros_semestrais,tesouro,Tesouro Nacional,governo,false,igpm,true,
+Tesouro Educa+,tesouro_educa,tesouro,Tesouro Nacional,governo,false,ipca,true,ipca
+Tesouro Renda+ Aposentadoria Extra,tesouro_renda,tesouro,Tesouro Nacional,governo,false,ipca,true,ipca

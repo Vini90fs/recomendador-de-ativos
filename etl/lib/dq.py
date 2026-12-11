@@ -1,0 +1,153 @@
+"""Checagens de qualidade (decisoes.md D18). Cada função devolve linhas para gold.dq_checks:
+{tabela, checagem, resultado (OK|AVISO|FALHA), detalhe, valor}. O notebook acrescenta verificado_em,
+grava e, se houver FALHA, levanta QualidadeReprovada antes de gravar a gold."""
+from __future__ import annotations
+
+from datetime import date
+
+import pandas as pd
+
+OK, AVISO, FALHA = "OK", "AVISO", "FALHA"
+
+# Série diária (dias úteis): fim de semana + feriado prolongado (Carnaval sex->qua) = 5 dias corridos.
+MAX_DIAS_SEM_DADO_DIARIO = 5
+# Série diária sem dado novo há mais que isto (dias corridos) indica fonte parada.
+MAX_DIAS_ATRASO_DIARIO = 10
+# IPCA é publicado por volta do dia 10 do mês seguinte: o último mês pode ter até ~75 dias.
+MAX_DIAS_ATRASO_MENSAL = 75
+
+
+class QualidadeReprovada(RuntimeError):
+    """Alguma checagem deu FALHA."""
+
+
+def linha(tabela: str, checagem: str, resultado: str, detalhe: str = "", valor: float | None = None) -> dict:
+    return {"tabela": tabela, "checagem": checagem, "resultado": resultado,
+            "detalhe": detalhe, "valor": None if valor is None else float(valor)}
+
+
+def falhas(linhas: list[dict]) -> list[dict]:
+    return [x for x in linhas if x["resultado"] == FALHA]
+
+
+def exigir_sem_falha(linhas: list[dict]) -> None:
+    f = falhas(linhas)
+    if f:
+        raise QualidadeReprovada("; ".join(f"{x['tabela']}.{x['checagem']}: {x['detalhe']}" for x in f))
+
+
+# ---------------------------------------------------------------- blocos reutilizáveis
+
+def duplicidade(tabela: str, df: pd.DataFrame, chave: list[str] | None, resultado_se_houver: str) -> dict:
+    """chave=None: linhas inteiras repetidas (bronze); com chave: repetição da chave."""
+    n = int(df.duplicated(subset=chave).sum())
+    nome = "duplicidade_" + ("linha" if chave is None else "chave_" + "_".join(chave))
+    if n == 0:
+        return linha(tabela, nome, OK, "0 repetidas", 0)
+    return linha(tabela, nome, resultado_se_houver, f"{n} repetidas", n)
+
+
+def buracos_diarios(datas, max_dias: int = MAX_DIAS_SEM_DADO_DIARIO) -> list[tuple[date, date, int]]:
+    """Intervalos entre datas consecutivas maiores que max_dias (dias corridos)."""
+    s = pd.Series(sorted(set(datas)))
+    if len(s) < 2:
+        return []
+    dif = pd.to_datetime(s).diff().dt.days
+    return [(s[i - 1], s[i], int(dif[i])) for i in dif.index[1:] if dif[i] > max_dias]
+
+
+def meses_faltando(datas) -> list[str]:
+    """Meses (aaaa-mm) ausentes entre o primeiro e o último mês da série mensal."""
+    meses = sorted({(d.year, d.month) for d in datas})
+    if not meses:
+        return []
+    todos = pd.period_range(f"{meses[0][0]}-{meses[0][1]:02d}", f"{meses[-1][0]}-{meses[-1][1]:02d}", freq="M")
+    presentes = {f"{a}-{m:02d}" for a, m in meses}
+    return [str(p) for p in todos if str(p) not in presentes]
+
+
+def _resumo_buracos(b: list[tuple[date, date, int]], limite: int = 5) -> str:
+    txt = ", ".join(f"{a}→{c} ({d}d)" for a, c, d in b[:limite])
+    return txt + (f" e mais {len(b) - limite}" if len(b) > limite else "")
+
+
+def contagem(tabela: str, df: pd.DataFrame) -> dict:
+    n = len(df)
+    return linha(tabela, "linhas", OK if n > 0 else FALHA, f"{n} linhas", n)
+
+
+# ---------------------------------------------------------------- por tabela
+
+def checar_bronze(tabela: str, df: pd.DataFrame) -> list[dict]:
+    return [contagem(tabela, df), duplicidade(tabela, df.drop(columns=["ingerido_em"], errors="ignore"), None, AVISO)]
+
+
+def checar_indicadores(df: pd.DataFrame, hoje: date, tabela: str = "silver.indicadores") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["indicador", "data"], FALHA)]
+    for (ind, per), g in df.groupby(["indicador", "periodicidade"]):
+        v = g["valor"]
+        if per == "diaria":
+            n = int((v <= 0).sum())
+            out.append(linha(tabela, f"{ind}_zerado_ou_negativo", FALHA if n else OK, f"{n} valores <= 0", n))
+            b = buracos_diarios(g["data"])
+            out.append(linha(tabela, f"{ind}_buracos", AVISO if b else OK,
+                             _resumo_buracos(b) if b else f"nenhum intervalo > {MAX_DIAS_SEM_DADO_DIARIO} dias", len(b)))
+            atraso = (hoje - max(g["data"])).days
+            out.append(linha(tabela, f"{ind}_atualizacao", AVISO if atraso > MAX_DIAS_ATRASO_DIARIO else OK,
+                             f"último dado {max(g['data'])} ({atraso} dias)", atraso))
+        else:
+            neg, zero = int((v < 0).sum()), int((v == 0).sum())
+            out.append(linha(tabela, f"{ind}_negativo", AVISO if neg else OK,
+                             f"{neg} meses negativos (deflação é possível)", neg))
+            out.append(linha(tabela, f"{ind}_zerado", AVISO if zero else OK, f"{zero} meses = 0", zero))
+            m = meses_faltando(g["data"])
+            out.append(linha(tabela, f"{ind}_buracos", AVISO if m else OK,
+                             ", ".join(m[:10]) if m else "nenhum mês faltando", len(m)))
+            atraso = (hoje - max(g["data"])).days
+            out.append(linha(tabela, f"{ind}_atualizacao", AVISO if atraso > MAX_DIAS_ATRASO_MENSAL else OK,
+                             f"último mês {max(g['data'])} ({atraso} dias)", atraso))
+    return out
+
+
+def checar_tesouro_silver(df: pd.DataFrame, tabela: str = "silver.tesouro_precos_taxas") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["tipo_titulo", "vencimento", "data_base"], FALHA)]
+    n = int((df["pu_base"] <= 0).sum())
+    antes = sorted({d.year for d in df.loc[df["pu_base"] <= 0, "data_base"]})
+    out.append(linha(tabela, "pu_base_zerado_ou_negativo", AVISO if n else OK,
+                     f"{n} linhas (anos {antes}); a gold só usa o período a partir de data_inicio" if n else "0 linhas", n))
+    neg = int(((df["taxa_compra"] < 0) | (df["taxa_venda"] < 0)).sum())
+    out.append(linha(tabela, "taxa_negativa", AVISO if neg else OK, f"{neg} linhas com taxa < 0", neg))
+    return out
+
+
+def checar_tesouro_historico(df: pd.DataFrame, tabela: str = "gold.tesouro_historico") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["titulo", "data_base"], FALHA)]
+    n = int((df["pu_base"] <= 0).sum())
+    out.append(linha(tabela, "pu_base_zerado_ou_negativo", FALHA if n else OK, f"{n} linhas", n))
+    b = buracos_diarios(df["data_base"])
+    out.append(linha(tabela, "buracos_data_base", AVISO if b else OK,
+                     _resumo_buracos(b) if b else f"nenhum intervalo > {MAX_DIAS_SEM_DADO_DIARIO} dias", len(b)))
+    return out
+
+
+def checar_tesouro_titulos(df: pd.DataFrame, tabela: str = "gold.tesouro_titulos") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["titulo"], FALHA)]
+    sem_idx = int(df["indexador"].isna().sum())
+    out.append(linha(tabela, "indexador_ausente", FALHA if sem_idx else OK, f"{sem_idx} títulos", sem_idx))
+    ativos = int(df["ativo"].sum())
+    out.append(linha(tabela, "titulos_ativos", OK if ativos else FALHA, f"{ativos} títulos na última data_base", ativos))
+    return out
+
+
+def checar_benchmarks(df: pd.DataFrame, tabela: str = "gold.benchmarks") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["benchmark", "data"], FALHA)]
+    n = int((df["indice_acumulado"] <= 0).sum())
+    out.append(linha(tabela, "indice_zerado_ou_negativo", FALHA if n else OK, f"{n} linhas", n))
+    return out
+
+
+def checar_rentabilidade(df: pd.DataFrame, chave: list[str], tabela: str) -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, chave, FALHA)]
+    nulos = int(df["rentabilidade"].isna().sum())
+    out.append(linha(tabela, "rentabilidade_nula", OK, f"{nulos} de {len(df)} nulas (ver motivo)", nulos))
+    return out
