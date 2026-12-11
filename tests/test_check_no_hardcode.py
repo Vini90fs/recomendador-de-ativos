@@ -1,0 +1,103 @@
+"""Testes do detector de nomes de ativos (scripts/check_no_hardcode.py)."""
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+_SPEC = importlib.util.spec_from_file_location(
+    "check_no_hardcode", Path(__file__).resolve().parents[1] / "scripts" / "check_no_hardcode.py"
+)
+chk = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(chk)
+
+
+def _projeto(tmp_path: Path, arquivos: dict[str, str]) -> Path:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "app").mkdir()
+    (tmp_path / "etl" / "seeds").mkdir(parents=True)
+    for rel, conteudo in arquivos.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(conteudo, encoding="utf-8")
+    return tmp_path
+
+
+def _rodar(tmp_path, arquivos, capsys):
+    codigo = chk.main(_projeto(tmp_path, arquivos))
+    return codigo, capsys.readouterr().out
+
+
+# --- deve reprovar --------------------------------------------------------------
+
+@pytest.mark.parametrize("conteudo", [
+    'if ticker == "PETR4": pass',
+    'if ticker == "petr4": pass',
+    'x = "Hglg11"',
+    'y = "^BVSP"',
+    'z = "vale3.sa"',
+    'msg = "Tesouro IPCA+ 2035"',
+    'cnpj = "12.345.678/0001-90"',
+    'EMISSOR = "Banco Inter"',
+    'g = "Itaú Unibanco"',
+    '# comentário citando PETR4 também conta',
+])
+def test_reprova_nomes_no_codigo(tmp_path, capsys, conteudo):
+    codigo, saida = _rodar(tmp_path, {"src/engine/m.py": conteudo}, capsys)
+    assert codigo == 1, saida
+
+
+@pytest.mark.parametrize("pasta", ["src/data/m.py", "app/m.py", "src/qualquer/sub/m.py"])
+def test_cobre_src_inteiro_e_app(tmp_path, capsys, pasta):
+    codigo, _ = _rodar(tmp_path, {pasta: 'a = "PETR4"'}, capsys)
+    assert codigo == 1
+
+
+@pytest.mark.parametrize("seed", ["etl/seeds/regras.csv", "etl/seeds/parametros.csv",
+                                  "etl/seeds/regras_v2.csv"])
+def test_cobre_seeds_de_regras_e_parametros(tmp_path, capsys, seed):
+    linha = 'r1,4.3,x,*,"{""campo"":""ticker"",""op"":""eq"",""valor"":""petr4""}"\n'
+    codigo, _ = _rodar(tmp_path, {seed: "regra_id,secao,nome,classe_alvo,condicao\n" + linha}, capsys)
+    assert codigo == 1
+
+
+@pytest.mark.parametrize("ausente", ["src", "app"])
+def test_reprova_se_pasta_obrigatoria_sumir(tmp_path, capsys, ausente):
+    raiz = _projeto(tmp_path, {})
+    (raiz / ausente).rmdir()
+    assert chk.main(raiz) == 1
+    assert "pasta obrigatória ausente" in capsys.readouterr().out
+
+
+# --- não deve reprovar ------------------------------------------------------------
+
+@pytest.mark.parametrize("conteudo", [
+    'protocolo = "http2"',
+    'enc = "utf8"',
+    'codec = "UTF8"',
+    'x = "base64"',
+    'v = "uuid4"',
+    'texto_original = entrada.strip()',
+    'item1 = dias30 = taxa3 = nome4 = 0',
+    'descricao = "taxa interna de retorno internacional"',
+    'pan = bb = bv = modal = legacy = safra = 1',
+    'msg = "fluxo de caixa"',
+    'padrao = r"tesouro\\s+ipca\\+?\\s*(20\\d{2})"',
+    'limite = params["ano_max_vencimento"]',
+])
+def test_nao_gera_falso_positivo(tmp_path, capsys, conteudo):
+    codigo, saida = _rodar(tmp_path, {"src/parser/m.py": conteudo}, capsys)
+    assert codigo == 0, saida
+
+
+def test_ignora_seeds_de_referencia(tmp_path, capsys):
+    ref = "ticker,tipo\nHGLG11,tijolo\n"
+    emissores = "nome,segmento\nBanco Inter,S3\n"
+    codigo, saida = _rodar(tmp_path, {"etl/seeds/ref_fii.csv": ref,
+                                      "etl/seeds/ref_emissores.csv": emissores}, capsys)
+    assert codigo == 0, saida
+
+
+def test_avisa_quando_nao_ha_seeds_de_regras(tmp_path, capsys):
+    codigo, saida = _rodar(tmp_path, {}, capsys)
+    assert codigo == 0
+    assert "AVISO" in saida
