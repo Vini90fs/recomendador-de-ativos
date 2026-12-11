@@ -189,6 +189,14 @@ def test_toda_regra_disparada_cita_secao_e_nome(regras, parametros):
     ]
 
 
+def test_mensagem_do_fgc_so_usa_dados_do_ativo_e_parametros(regras, parametros):
+    r = avaliar({"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": "S4", "indexador": "cdi",
+                 "percentual_cdi": 1.0, "vencimento_ano": 2029}, regras, parametros, ANO_REFERENCIA)
+    mensagem = next(x["mensagem"] for x in r["regras_disparadas"] if x["regra_id"] == "R43_FGC_NAO_E_CARTA_BRANCA")
+    assert mensagem == ("Emissor com segmento prudencial S4, fora dos segmentos de banco grande (S1). "
+                        "O FGC não é carta branca: mesmo dentro do limite do FGC, só governo e bancos grandes.")
+
+
 def test_nao_recomenda_traz_alternativa(regras, parametros):
     r = avaliar({"classe": "tesouro", "tipo": "tesouro_ipca", "indexador": "ipca", "vencimento_ano": 2041},
                 regras, parametros, ANO_REFERENCIA)
