@@ -4,9 +4,9 @@ Regra inviolável 1 do CLAUDE.md: o julgamento usa só características, nunca o
 do ativo. Esta é a ÚNICA lista de nomes do repositório, e existe só para detectar
 violações. Chamado por scripts/check_no_hardcode.sh. Sai com 1 se encontrar algo.
 
-Alvos: src/ inteiro, app/ e os seeds etl/seeds/regras*.csv e etl/seeds/parametros*.csv.
-Os seeds de referência (etl/seeds/ref_*.csv) ficam de fora de propósito: eles
-contêm nomes de emissores e tickers por definição.
+Alvos: src/, app/ e etl/ inteiros (exceto etl/seeds/) e os seeds etl/seeds/regras*.csv e
+etl/seeds/parametros*.csv. Os seeds de referência (etl/seeds/ref_*.csv) ficam de fora de
+propósito: eles contêm nomes de emissores e tickers por definição.
 """
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PASTAS_OBRIGATORIAS = ("src", "app")
+PASTAS_OBRIGATORIAS = ("src", "app", "etl")
+# Pasta varrida só pelos SEEDS_GLOBS (os seeds de referência ficam de fora).
+PASTAS_EXCLUIDAS = ("etl/seeds",)
 SEEDS_GLOBS = ("etl/seeds/regras*.csv", "etl/seeds/parametros*.csv")
 EXTENSOES = {".py", ".json", ".yaml", ".yml", ".csv"}
 
@@ -96,7 +98,8 @@ def coletar_arquivos(root: Path) -> tuple[list[Path], list[str]]:
             erros.append(f"pasta obrigatória ausente: {pasta}/")
             continue
         arquivos += [f for f in p.rglob("*")
-                     if f.is_file() and f.suffix in EXTENSOES and "__pycache__" not in f.parts]
+                     if f.is_file() and f.suffix in EXTENSOES and "__pycache__" not in f.parts
+                     and not any(f.relative_to(root).as_posix().startswith(x + "/") for x in PASTAS_EXCLUIDAS)]
     for padrao in SEEDS_GLOBS:
         arquivos += sorted(root.glob(padrao))
     return sorted(set(arquivos)), erros
@@ -116,7 +119,7 @@ def main(root: Path = ROOT) -> int:
     if falhou:
         print("check_no_hardcode: REPROVADO")
         return 1
-    print(f"check_no_hardcode: OK ({len(arquivos)} arquivos em src/, app/ e seeds de regras)")
+    print(f"check_no_hardcode: OK ({len(arquivos)} arquivos em src/, app/, etl/ e seeds de regras)")
     return 0
 
 

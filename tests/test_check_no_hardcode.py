@@ -1,5 +1,6 @@
 """Testes do detector de nomes de ativos (scripts/check_no_hardcode.py)."""
 import importlib.util
+import shutil
 from pathlib import Path
 
 import pytest
@@ -46,7 +47,8 @@ def test_reprova_nomes_no_codigo(tmp_path, capsys, conteudo):
     assert codigo == 1, saida
 
 
-@pytest.mark.parametrize("pasta", ["src/data/m.py", "app/m.py", "src/qualquer/sub/m.py"])
+@pytest.mark.parametrize("pasta", ["src/data/m.py", "app/m.py", "src/qualquer/sub/m.py",
+                                   "etl/10_bronze.py", "etl/lib/m.py"])
 def test_cobre_src_inteiro_e_app(tmp_path, capsys, pasta):
     codigo, _ = _rodar(tmp_path, {pasta: 'a = "PETR4"'}, capsys)
     assert codigo == 1
@@ -60,10 +62,10 @@ def test_cobre_seeds_de_regras_e_parametros(tmp_path, capsys, seed):
     assert codigo == 1
 
 
-@pytest.mark.parametrize("ausente", ["src", "app"])
+@pytest.mark.parametrize("ausente", ["src", "app", "etl"])
 def test_reprova_se_pasta_obrigatoria_sumir(tmp_path, capsys, ausente):
     raiz = _projeto(tmp_path, {})
-    (raiz / ausente).rmdir()
+    shutil.rmtree(raiz / ausente)
     assert chk.main(raiz) == 1
     assert "pasta obrigatória ausente" in capsys.readouterr().out
 
@@ -101,3 +103,9 @@ def test_avisa_quando_nao_ha_seeds_de_regras(tmp_path, capsys):
     codigo, saida = _rodar(tmp_path, {}, capsys)
     assert codigo == 0
     assert "AVISO" in saida
+
+
+def test_ignora_outros_arquivos_em_etl_seeds(tmp_path, capsys):
+    codigo, saida = _rodar(tmp_path, {"etl/seeds/qualquer.csv": "ticker\nPETR4\n",
+                                      "etl/seeds/sub/x.py": 'a = "PETR4"'}, capsys)
+    assert codigo == 0, saida
