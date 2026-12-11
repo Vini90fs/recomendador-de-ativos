@@ -6,3 +6,4 @@ docs/PROGRESSO.md
 .venv/
 __pycache__/
 .pytest_cache/
+.databricks/

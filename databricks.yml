@@ -1,0 +1,38 @@
+# Databricks Asset Bundle: envia o repositório ao workspace e cria/atualiza o Job do ETL.
+#   databricks bundle validate
+#   databricks bundle deploy
+#   databricks bundle run etl_recomendador
+# O host e as credenciais vêm do perfil da CLI (~/.databrickscfg), nunca deste arquivo.
+bundle:
+  name: recomendador-de-ativos
+
+include:
+  - resources/*.yml
+
+# Além do .gitignore, nada disto vai para o workspace.
+sync:
+  exclude:
+    - .env
+    - .env.*
+    - .venv
+    - .venv/**
+    - PROMPTS_FASES.md
+    - desafio-tecnico-recomendador-de-ativos.md
+    - docs/PROGRESSO.md
+    - .claude
+    - .claude/**
+    - "**/__pycache__"
+    - "**/__pycache__/**"
+    - .pytest_cache
+    - .pytest_cache/**
+    - "**/*.pyc"
+
+variables:
+  data_inicio:
+    description: Início do histórico do SGS e das tabelas gold (decisoes.md D16)
+    default: "2016-01-01"
+
+targets:
+  dev:
+    default: true
+    mode: development
