@@ -3,3 +3,6 @@ PROMPTS_FASES.md
 desafio-tecnico-recomendador-de-ativos.md
 .claude/
 docs/PROGRESSO.md
+.venv/
+__pycache__/
+.pytest_cache/
