@@ -57,6 +57,17 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Caso do Tesouro (inclusive Tesouro Selic):** pedido para a reserva, recebe "não recomenda". A 4.2 lista só os dois produtos acima. Fora da reserva, o Tesouro continua no varal (`R43_VARAL`).
 - **Descartada:** aceitar o Tesouro Selic na reserva por ser título de governo. **Motivo:** a 4.2 fecha a lista ("fica em fundo DI … ou em CDB …"), e ampliar seria decidir pela casa.
 
+### D10. Dado ausente (P7)
+- **Critério, mantido e agora explícito:**
+  - dado ausente nunca gera "recomenda" pleno;
+  - **risco de crédito ausente** (segmento do emissor bancário ou porte do emissor de crédito privado) dá "não recomenda";
+  - **dado de caracterização ausente** (vencimento, indexador, taxa de isento, rentabilidade ou histórico de fundo, diversificação de FII) dá "recomenda com condição";
+  - a mensagem sempre começa com "Não encontrei dados de X na base".
+- **Regras derivadas que aplicam o critério:** `R43_FGC_EMISSOR_SEM_DADOS`, `R43_CREDITO_PRIVADO_SEM_DADOS`, `R43_VENCIMENTO_AUSENTE`, `R43_INDEXADOR_AUSENTE`, `R43_ISENTO_SEM_TAXA`, `R44_FUNDO_SEM_DADOS`, `R45_DIVERSIFICACAO_NAO_VERIFICADA`.
+- **Garantia:** dois testes de integridade dos seeds. Toda regra com `is_null` na condição tem mensagem "Não encontrei dados…" e nunca tem efeito `recomenda`.
+- **Descartada:** tratar todo dado ausente como "não recomenda". **Motivo:** isso puniria ativos bons só porque o ETL ou o texto não trouxeram um campo descritivo. O risco de crédito é a exceção, porque a 4.3 só aceita emissor comprovadamente grande.
+- **Lacunas encontradas ao aplicar o critério:** antes desta correção, um CDB sem indexador e um isento sem taxa saíam "recomenda" pleno, e um título sem vencimento caía em "sem regra aplicável". Os três agora dão "recomenda com condição".
+
 ## Decisões de implementação (consequências do contrato, para revisão)
 
 - **Emissor fora da base = não é banco grande** (`R43_FGC_NAO_E_CARTA_BRANCA` dispara com `emissor_segmento` nulo). A filosofia aceita só bancos grandes, e um emissor não identificado não prova o porte. A mensagem diz "segmento: não informado". O mesmo vale para crédito privado sem segmento.

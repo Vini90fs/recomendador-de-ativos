@@ -47,8 +47,9 @@ def test_lci_com_percentual_em_texto_segue_sem_o_percentual(regras, parametros):
                  "percentual_cdi": "0.9", "vencimento_ano": 2029, "isento_ir": True},
                 regras, parametros, ANO_REFERENCIA)
     assert r["campos_ignorados"] == ["percentual_cdi"]
-    assert r["veredito"] == "recomenda"
-    assert {x["regra_id"] for x in r["regras_disparadas"]} == {"R43_FGC_BANCO_GRANDE", "R43_VARAL"}
+    assert r["veredito"] == "recomenda_com_condicao"
+    assert {x["regra_id"] for x in r["regras_disparadas"]} == {"R43_ISENTO_SEM_TAXA", "R43_FGC_BANCO_GRANDE",
+                                                                "R43_VARAL"}
     assert r["caracteristicas"]["percentual_cdi_bruto_equiv"] is None
 
 
@@ -56,7 +57,11 @@ def test_tesouro_com_vencimento_ilegivel(regras, parametros):
     r = avaliar({"classe": "tesouro", "tipo": "tesouro_ipca", "indexador": "ipca", "vencimento_ano": "vinte e nove"},
                 regras, parametros, ANO_REFERENCIA)
     assert r["campos_ignorados"] == ["vencimento_ano"]
-    assert r["veredito"] == "sem_regra_aplicavel"
+    assert r["veredito"] == "recomenda_com_condicao"
+    assert {x["regra_id"] for x in r["regras_disparadas"]} == {"R43_VENCIMENTO_AUSENTE"}
+    assert r["regras_disparadas"][0]["mensagem"] == (
+        "Não encontrei dados de vencimento deste título na base nem no texto. Condição: confirme o vencimento; "
+        "o varal começa em 2 anos e vai até antes de 2040.")
 
 
 def test_fii_com_contagens_em_texto(regras, parametros):

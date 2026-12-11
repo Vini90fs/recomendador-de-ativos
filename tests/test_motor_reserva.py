@@ -19,7 +19,7 @@ CASOS = [
         {"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": "S1", "indexador": "cdi",
          "percentual_cdi": 1.0, "prazo_objetivo_anos": 0},
         "nao_recomenda", None, ALTERNATIVA_RESERVA,
-        {"R42_RESERVA_SO_PRODUTOS_ACEITOS", "R43_FGC_BANCO_GRANDE"},
+        {"R42_RESERVA_SO_PRODUTOS_ACEITOS", "R43_FGC_BANCO_GRANDE", "R43_VENCIMENTO_AUSENTE"},
         id="cdb_s1_liquidez_desconhecida"),
     pytest.param(
         {"classe": "tesouro", "tipo": "tesouro_selic", "indexador": "selic", "vencimento_ano": 2029,

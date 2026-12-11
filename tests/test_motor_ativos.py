@@ -100,14 +100,29 @@ CASOS = [
     pytest.param(
         {"classe": "renda_fixa_bancaria", "tipo": "poupanca", "emissor_segmento": "S1", "liquidez_dias": 0},
         "nao_recomenda", None,
-        {"R42_PROIBIDOS", "R43_FGC_BANCO_GRANDE"},
+        {"R42_PROIBIDOS", "R43_FGC_BANCO_GRANDE", "R43_INDEXADOR_AUSENTE"},
         id="poupanca"),
     pytest.param(
         {"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": None, "indexador": "cdi",
          "percentual_cdi": 1.15, "vencimento_ano": 2028},
         "nao_recomenda", None,
-        {"R43_FGC_NAO_E_CARTA_BRANCA", "R43_VARAL"},
+        {"R43_FGC_EMISSOR_SEM_DADOS", "R43_VARAL"},
         id="cdb_emissor_fora_da_base"),
+    pytest.param(
+        {"classe": "credito_privado", "tipo": "debenture", "indexador": "cdi", "vencimento_ano": 2030},
+        "nao_recomenda", None,
+        {"R43_CREDITO_PRIVADO_SEM_DADOS", "R43_VARAL"},
+        id="debenture_emissor_fora_da_base"),
+    pytest.param(
+        {"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": "S1", "vencimento_ano": 2029},
+        "recomenda_com_condicao", "varal de vencimentos",
+        {"R43_INDEXADOR_AUSENTE", "R43_FGC_BANCO_GRANDE", "R43_VARAL"},
+        id="cdb_s1_sem_indexador"),
+    pytest.param(
+        {"classe": "fundo", "classe_fundo": "renda_fixa", "liquidez_dias": 30, "emissor_segmento": "S1"},
+        "recomenda_com_condicao", "varal de vencimentos",
+        {"R44_FUNDO_SEM_DADOS", "R44_ESCADA_LIQUIDEZ_LONGA"},
+        id="fundo_rf_sem_rentabilidade_nem_historico"),
     pytest.param(
         {"classe": "tesouro", "tipo": "tesouro_selic", "indexador": "selic", "vencimento_ano": 2027},
         "recomenda_com_condicao", "objetivos com data",

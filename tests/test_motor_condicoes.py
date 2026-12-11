@@ -82,6 +82,25 @@ def test_placeholders_das_regras_existem(regras, parametros):
     assert {u for u in usados if u[1] not in conhecidos} == set()
 
 
+def _usa_is_null(cond) -> bool:
+    if isinstance(cond, dict):
+        return cond.get("op") == "is_null" or any(_usa_is_null(v) for v in cond.values())
+    if isinstance(cond, list):
+        return any(_usa_is_null(v) for v in cond)
+    return False
+
+
+def test_regra_de_dado_ausente_diz_que_nao_encontrou(regras):
+    sem_aviso = {r["regra_id"] for r in regras
+                 if _usa_is_null(r["condicao"]) and not r["mensagem"].startswith("Não encontrei dados")}
+    assert sem_aviso == set()
+
+
+def test_regra_de_dado_ausente_nunca_recomenda_pleno(regras):
+    plenas = {r["regra_id"] for r in regras if _usa_is_null(r["condicao"]) and r["efeito"] == "recomenda"}
+    assert plenas == set()
+
+
 def test_validar_aponta_erros():
     regras = [
         {"regra_id": "A", "secao": "4.3", "nome": "n", "efeito": "nao_recomenda", "mensagem": "m",
