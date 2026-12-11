@@ -38,7 +38,7 @@ def test_piso_cdi_de_100_para_102_reprova_fundo_a_101(regras, linhas_parametros)
 
     assert antes["veredito"] == "recomenda_com_condicao"
     assert depois["veredito"] == "nao_recomenda"
-    assert {x["regra_id"] for x in depois["regras_disparadas"]} == {"R44_PISO_CDI"}
+    assert {x["regra_id"] for x in depois["regras_disparadas"]} == {"R44_PISO_CDI", "R44_ESCADA_LIQUIDEZ_LONGA"}
 
 
 def test_segmentos_banco_grande_incluir_s2_aprova_cdb_s2(regras, linhas_parametros):

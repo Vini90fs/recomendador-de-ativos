@@ -31,7 +31,7 @@ CASOS = [
         {"classe": "fundo", "classe_fundo": "renda_fixa", "liquidez_dias": 0, "emissor_segmento": "S1",
          "rentab_vs_cdi_12m": 1.03, "historico_anos": 6, "prazo_objetivo_anos": 0},
         "nao_recomenda", None, ALTERNATIVA_RESERVA,
-        {"R42_RESERVA_SO_PRODUTOS_ACEITOS", "R44_FUNDO_RF_ACIMA_DO_PISO"},
+        {"R42_RESERVA_SO_PRODUTOS_ACEITOS", "R44_FUNDO_RF_ACIMA_DO_PISO", "R44_ESCADA_LIQUIDEZ_CURTA"},
         id="fundo_rf_nao_di_d0"),
     pytest.param(
         {"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": "S1", "indexador": "cdi",
@@ -43,7 +43,7 @@ CASOS = [
         {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S1",
          "rentab_vs_cdi_12m": 0.98, "historico_anos": 15, "prazo_objetivo_anos": 0},
         "recomenda_com_condicao", "reserva de emergência", None,
-        {"R42_RESERVA_FUNDO_DI"},
+        {"R42_RESERVA_FUNDO_DI", "R44_ESCADA_LIQUIDEZ_CURTA"},
         id="fundo_di_d0_s1_aceito"),
 ]
 
