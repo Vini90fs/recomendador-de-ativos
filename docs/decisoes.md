@@ -129,10 +129,21 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ### D18. Checagens de qualidade: FALHA trava a gold
 - **Decisão:** cada notebook grava o resultado das suas checagens em `gold.dq_checks`, com resultado `OK`, `AVISO` ou `FALHA`, e mantém só a última execução de cada tabela. Se houver `FALHA`, o notebook dá `raise` **depois** de gravar as checagens e **antes** de gravar a tabela gold. O Job termina em erro e a gold anterior fica intacta.
-- **FALHA:** chave duplicada na silver ou na gold; CDI ou Selic ≤ 0; PU ≤ 0.
+- **FALHA:** chave duplicada na silver ou na gold; CDI ou Selic ≤ 0; PU base ≤ 0 em `gold.tesouro_historico`; tabela vazia; título sem indexador.
 - **AVISO:**
   - duplicata na bronze, que é removida na silver;
   - buraco no histórico acima do limite;
   - IPCA negativo, porque deflação acontece de verdade;
   - taxa do Tesouro negativa.
-- **Não é erro:** `taxa_compra = 0` no Tesouro, que significa título fora de oferta.
+  - PU base ≤ 0 na silver. *Ajuste na implementação:* o CSV do Tesouro tem 29 linhas com PU base = 0, todas de 2010, anteriores a `data_inicio`. A silver guarda o arquivo inteiro e registra AVISO; a gold, que começa em `data_inicio`, exige PU > 0 (FALHA);
+  - série sem dado novo há mais de 10 dias (diária) ou 75 dias (IPCA).
+- **Não é erro:** `taxa_compra = 0` e `pu_compra = 0` no Tesouro, que significam título fora de oferta (`em_oferta = false`).
+- **Limites das checagens** (dias sem dado, atraso) ficam em `etl/lib/dq.py`. São configuração do ETL, não regra da filosofia, por isso não vão para `gold.parametros`.
+
+### D19. Referência dos tipos de título do Tesouro (`etl/seeds/ref_tesouro_tipos.csv`)
+- **Decisão:** o mapeamento tipo de título → `indexador`, `paga_cupom`, `benchmark`, `classe`, `emissor_segmento` e `isento_ir` fica num seed com a fonte no cabeçalho. O ETL nunca decide por título, só por tipo. Um tipo novo no CSV do Tesouro faz o ETL falhar (regra 7).
+- **Educa+ e Renda+:** `paga_cupom = true`, por conservadorismo. Pagam renda mensal depois da data de conversão, e o PU deixa de medir rentabilidade. A rentabilidade fica null, como em D17.
+- **Prefixado comparado ao CDI.** A seção 2 do CLAUDE.md não define o benchmark do prefixado; o CDI é o custo de oportunidade do pós-fixado. IGPM+ fica sem benchmark, porque o IGP-M não é carregado.
+- **`liquidez_dias` do Tesouro não foi incluído.** Não encontrei fonte verificável (o site do Tesouro Direto respondeu 403 ao acesso automatizado), e a regra 7 proíbe inventar. O campo fica ausente. Nenhuma regra atual de Tesouro depende dele (a reserva aceita só os dois produtos da 4.2, D9).
+- **Nome do título** = tipo + ano de vencimento do CSV (ex.: "Tesouro IPCA+ 2035"). Se o mesmo tipo tiver dois vencimentos no mesmo ano, o nome leva a data completa. **Limitação:** para Renda+ e Educa+, o ano do CSV é o do último pagamento, não o ano do nome comercial (Renda+ "2065" aparece como 2084).
+- **`rentabilidade` de benchmark:** a janela termina no último dado da série. Para o IPCA, que é mensal, isso dá meses cheios (o último IPCA publicado), não a data exata do título.
