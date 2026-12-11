@@ -52,13 +52,21 @@ README.md
 
 **Características padronizadas** (dict; campos ausentes = `None`): `classe`, `tipo`, `emissor`, `emissor_segmento`, `indexador`, `taxa`, `percentual_cdi`, `vencimento_ano`, `liquidez_dias`, `isento_ir`, `setor`, `tipo_fii`, `n_imoveis`, `n_inquilinos`, `n_regioes`, `historico_anos`, `classe_fundo`, `rentab_vs_cdi_12m`, `fonte_dados` (`base` | `texto`).
 
-**`gold.regras`:** `regra_id`, `secao` (ex.: "4.3"), `nome` (ex.: "FGC não é carta branca"), `classe_alvo` (ou `*`), `condicao` (JSON, ver abaixo), `efeito` (`recomenda` | `recomenda_com_condicao` | `nao_recomenda`), `objetivo` (ex.: "reserva de emergência"), `mensagem`, `alternativa`, `prioridade`, `ativa`.
+**Entradas opcionais do usuário** (a Fase 6 pede na tela; ausentes = `None`, e as regras que dependem delas não disparam): `prazo_objetivo_anos` (0 = reserva de emergência), `perfil_investidor` (ex.: `iniciante`).
 
-**`condicao`:** `{"todas": [...]}` ou `{"alguma": [...]}`, aninháveis. Cada item: `{"campo": "...", "op": "eq|ne|in|nin|gt|gte|lt|lte|is_null|not_null", "valor": ...}` ou `"param": "<chave em gold.parametros>"` no lugar de `valor`.
+**Campos derivados** (calculados pelo motor em `src/engine/derivados.py` antes das regras; o motor recebe `ano_referencia` como argumento e nunca lê o relógio): `anos_ate_vencimento`, `aliquota_ir` (tabela regressiva), `aliquota_ir_suposta` (bool), `percentual_cdi_bruto_equiv` (só isentos).
 
-**`gold.parametros`:** `chave`, `valor`, `tipo`, `descricao` (ex.: `piso_cdi_fundo_rf = 1.00`, `ano_max_vencimento = 2040`, `segmentos_banco_grande = ["S1"]`, tabela regressiva de IR).
+**Convenções de valor:** texto em minúsculas sem acento (`renda_fixa_bancaria`, `tesouro`, `credito_privado`, `fundo`, `fii`, `acao`; `cdb`, `lci`; `cdi`, `ipca`, `prefixado`, `selic`); a comparação ignora caixa. Percentuais e taxas como fração (`percentual_cdi = 1.10` para 110% do CDI; `rentab_vs_cdi_12m = 0.98`). `liquidez_dias = 0` é D+0 / liquidez diária. `emissor_segmento`: segmento prudencial do BCB (`S1`..`S5`) para bancos, `governo` para Tesouro, `gigante` para empresa gigante.
 
-**Combinação:** `nao_recomenda` > `recomenda_com_condicao` > `recomenda`. A resposta lista **todas** as regras que dispararam (id, seção, nome, mensagem) e, se não recomenda, a `alternativa`. Sem nenhuma regra disparada: "sem regra aplicável", nunca um veredito inventado.
+**`gold.regras`:** `regra_id`, `secao` (ex.: "4.3"), `nome` (ex.: "FGC não é carta branca"), `classe_alvo` (ou `*`), `condicao` (JSON, ver abaixo), `efeito` (`recomenda` | `recomenda_com_condicao` | `nao_recomenda`), `objetivo` (ex.: "reserva de emergência"), `mensagem`, `alternativa`, `prioridade` (menor = mais importante), `ativa`. `mensagem` e `alternativa` aceitam `{campo}` e `{parametro}` (com formato Python, ex.: `{piso_cdi_fundo_rf:.0%}`); valor ausente vira "não informado".
+
+**`condicao`:** `{"todas": [...]}`, `{"alguma": [...]}` ou `{"nao": {...}}`, aninháveis (`{"todas": []}` é verdadeiro: a regra vale para toda a `classe_alvo`). Cada item: `{"campo": "...", "op": "eq|ne|in|nin|gt|gte|lt|lte|is_null|not_null", "valor": ...}` ou `"param": "<chave em gold.parametros>"` no lugar de `valor`. Campo `None` nunca satisfaz comparação (só `is_null`/`not_null` enxergam ausência).
+
+**`gold.parametros`:** `chave`, `valor`, `tipo` (`int` | `float` | `str` | `bool` | `json`), `descricao` (ex.: `piso_cdi_fundo_rf = 1.00`, `ano_max_vencimento = 2040`, `segmentos_banco_grande = ["S1"]`, `tabela_ir_regressiva`).
+
+**Combinação:** `nao_recomenda` > `recomenda_com_condicao` > `recomenda`. A resposta lista **todas** as regras que dispararam (id, seção, nome, efeito, mensagem, alternativa) e, se não recomenda, a `alternativa` da regra `nao_recomenda` de menor prioridade. O `objetivo` vem da regra de menor prioridade, entre as do efeito vencedor, que tem objetivo (nenhum se não recomenda). Sem nenhuma regra disparada: veredito `sem_regra_aplicavel`, nunca um veredito inventado.
+
+**API:** `src.engine.avaliar(caracteristicas, regras, parametros, ano_referencia)` -> `{veredito, objetivo, regras_disparadas, alternativa, caracteristicas}`. `regras_de_linhas` / `parametros_de_linhas` convertem as linhas das tabelas; `validar` lista erros de configuração.
 
 ## 6. Como trabalhar
 
