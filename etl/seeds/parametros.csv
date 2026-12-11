@@ -1,0 +1,35 @@
+chave,valor,tipo,descricao
+segmentos_banco_grande,"[""S1""]",json,Segmentos prudenciais do BCB considerados banco/instituição grande (CLAUDE.md seção 2)
+segmentos_empresa_gigante,"[""gigante""]",json,Valor de emissor_segmento que marca empresa gigante (atribuído pelo ETL de referência)
+valor_mercado_min_empresa_gigante,50000000000,float,Valor de mercado mínimo (R$) de empresa do Ibovespa para ser gigante; usado pelo ETL de ref_emissores
+ano_max_vencimento,2040,int,Título com vencimento neste ano ou depois fica fora do varal (4.3)
+varal_min_anos,2,int,"O varal começa em N anos até o vencimento, quando o IR cai para 15% (4.3)"
+liquidez_max_reserva_dias,0,int,"Liquidez máxima (dias) para reserva de emergência: D+0 (4.2, 4.4)"
+liquidez_max_objetivo_com_data_dias,5,int,Liquidez máxima (dias) de fundo para objetivo com data: 'alguns dias' (4.4)
+prazo_reserva_anos,0,int,prazo_objetivo_anos igual a este valor significa reserva de emergência
+prazo_max_bloqueio_rv_anos,5,int,Renda variável não entra para objetivo com prazo até N anos (4.1)
+classes_renda_variavel,"[""acao"", ""fii""]",json,Classes de renda variável (4.1)
+classes_renda_fixa_direta,"[""tesouro"", ""renda_fixa_bancaria"", ""credito_privado""]",json,Classes de renda fixa direta que entram no varal (4.3)
+perfis_somente_rf,"[""iniciante""]",json,Perfis que ficam só em renda fixa (4.1)
+tipos_proibidos,"[""poupanca"", ""rende_facil""]",json,Produtos proibidos: poupança e 'rende fácil' de banco (4.2)
+tipos_reserva_rf_bancaria,"[""cdb""]",json,Tipos de renda fixa bancária aceitos na reserva (4.2)
+indexadores_via_tesouro,"[""prefixado"", ""ipca""]",json,"Indexadores que entram por Tesouro, não por banco (4.3)"
+indexador_preferido_longo_prazo,ipca,str,Indexador preferido no longo prazo (4.3)
+tabela_ir_regressiva,"[{""ate_dias"": 180, ""aliquota"": 0.225}, {""ate_dias"": 360, ""aliquota"": 0.2}, {""ate_dias"": 720, ""aliquota"": 0.175}, {""ate_dias"": null, ""aliquota"": 0.15}]",json,Tabela regressiva de IR da renda fixa (Lei 11.033/2004)
+aliquota_ir_padrao_sem_vencimento,0.15,float,Alíquota usada no equivalente bruto quando o vencimento não é informado (a mais conservadora a favor do tributado)
+dias_por_ano,365,int,Conversão de anos até o vencimento em dias para a tabela de IR
+classes_fundo_excluidas,"[""multimercado"", ""fic"", ""fof"", ""estruturado""]",json,"Classes de fundo fora da filosofia: multimercado, fundo de fundos, estruturado (4.4)"
+tipos_estruturados,"[""coe"", ""estruturado""]",json,COE e produto estruturado ficam de fora (4.4)
+classes_fundo_rf,"[""renda_fixa"", ""di""]",json,Classes de fundo de renda fixa sujeitas ao piso de CDI (4.4)
+classes_fundo_reserva,"[""di""]",json,Classes de fundo aceitas na reserva quando D+0 de instituição grande (4.2)
+piso_cdi_fundo_rf,1.00,float,Fundo de renda fixa que entrega este múltiplo do CDI ou menos em 12 meses é reprovado (4.4)
+historico_min_anos_fundo,5,int,Histórico mínimo (anos) para fundo ser considerado (4.4)
+tipos_fii_excluidos,"[""desenvolvimento"", ""agro""]",json,Tipos de FII fora da filosofia (4.5)
+tipos_fii_tijolo,"[""tijolo""]",json,Tipos de FII de tijolo (4.5)
+tipos_fii_complementares,"[""papel"", ""infraestrutura""]",json,Tipos de FII aceitos como complemento ao tijolo (4.5)
+fii_min_imoveis,5,int,Multi-multi-multi: mínimo de imóveis (4.5)
+fii_min_inquilinos,5,int,Multi-multi-multi: mínimo de inquilinos (4.5)
+fii_min_regioes,3,int,Multi-multi-multi: mínimo de estados (4.5)
+fii_max_inquilinos_unico,1,int,FII com este número de inquilinos ou menos é de inquilino único (4.5)
+pct_min_tijolo_carteira,0.50,float,A carteira de FIIs nunca tem menos que esta fração em tijolo (4.5)
+pct_max_renda_variavel,0.30,float,Referência de renda variável na carteira: 70/30 (4.1)
