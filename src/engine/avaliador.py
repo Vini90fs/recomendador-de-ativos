@@ -9,6 +9,7 @@ from __future__ import annotations
 import string
 
 from .derivados import derivar
+from .entrada import sanear
 
 EFEITOS = ("recomenda", "recomenda_com_condicao", "nao_recomenda")
 SEM_REGRA = "sem_regra_aplicavel"
@@ -149,13 +150,15 @@ def avaliar(caracteristicas: dict, regras: list[dict], parametros: dict, ano_ref
       regras_disparadas: [{regra_id, secao, nome, efeito, mensagem, alternativa}]
       alternativa: alternativa da primeira regra nao_recomenda que tem uma (senão None)
       caracteristicas: as características avaliadas, com os campos derivados
+      campos_ignorados: campos recebidos com tipo errado ou ilegíveis, tratados como ausentes
     """
-    c = derivar(caracteristicas, parametros, ano_referencia)
+    saneadas, ignorados = sanear(caracteristicas)
+    c = derivar(saneadas, parametros, ano_referencia)
     disparadas = regras_disparadas(c, regras, parametros)
 
     if not disparadas:
         return {"veredito": SEM_REGRA, "objetivo": None, "regras_disparadas": [],
-                "alternativa": None, "caracteristicas": c}
+                "alternativa": None, "caracteristicas": c, "campos_ignorados": ignorados}
 
     veredito = disparadas[0]["efeito"]  # já ordenadas pela gravidade
     objetivo = None
@@ -184,4 +187,5 @@ def avaliar(caracteristicas: dict, regras: list[dict], parametros: dict, ano_ref
         ],
         "alternativa": preencher(alternativa, c, parametros),
         "caracteristicas": c,
+        "campos_ignorados": ignorados,
     }
