@@ -1,7 +1,8 @@
 """Saneamento das características recebidas: dado do usuário nunca derruba o motor.
 
-Cada campo do contrato (seção 5 do CLAUDE.md) tem um tipo esperado. Valor do tipo
-errado ou ilegível (texto onde se espera número, vencimento não numérico, NaN) vira
+Cada campo do contrato (seção 5 do CLAUDE.md) tem um tipo esperado. Número escrito
+como texto ("2029", "0.9", "1,1") é convertido. Valor do tipo errado ou ilegível
+(texto que não é número, como "vinte e nove", NaN, booleano em campo numérico) vira
 ausente (None) e o nome do campo é devolvido em `ignorados`, para a tela poder dizer
 o que não foi entendido. Aqui só há tipos do contrato, nenhum limite de negócio.
 """
@@ -17,7 +18,20 @@ CAMPOS_INTEIROS = ("vencimento_ano", "liquidez_dias", "n_imoveis", "n_inquilinos
 CAMPOS_BOOLEANOS = ("isento_ir",)
 
 
+def _texto_para_numero(v: str):
+    """Número escrito como texto ("2029", "0.9", "1,1") -> float; senão None."""
+    s = v.strip()
+    if "," in s and "." not in s:
+        s = s.replace(",", ".")  # vírgula decimal
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
 def _real(v):
+    if isinstance(v, str):
+        v = _texto_para_numero(v)
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
     return float(v) if math.isfinite(v) else None
