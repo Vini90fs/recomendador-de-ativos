@@ -60,9 +60,9 @@ def test_seeds_cobrem_todas_as_secoes_da_filosofia(regras):
 def test_validar_aponta_erros():
     regras = [
         {"regra_id": "A", "secao": "4.3", "nome": "n", "efeito": "nao_recomenda", "mensagem": "m",
-         "condicao": {"campo": "x", "op": "eq", "param": "inexistente"}},
+         "prioridade": 1, "condicao": {"campo": "x", "op": "eq", "param": "inexistente"}},
         {"regra_id": "A", "secao": "4.3", "nome": "n", "efeito": "talvez", "mensagem": "m",
-         "condicao": {"campo": "x", "op": "eq", "valor": 1}},
+         "prioridade": 1, "condicao": {"campo": "x", "op": "eq", "valor": 1}},
     ]
     assert validar(regras, {}) == [
         "A: regra nao_recomenda sem alternativa",
