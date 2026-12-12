@@ -165,3 +165,54 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Descartadas:** (a) usar o último dado gravado quando a fonte falha, porque esconderia dado velho; (b) trocar a fonte de CDI, Selic e IPCA, porque exigiria validar outra fonte a 3 dias do prazo.
 - **Limitação:** resolve oscilação curta. Com o SGS fora do ar por vários minutos, o Job falha e precisa ser rodado de novo; a gold anterior continua disponível para o app.
 - O SGS também responde HTML com status 200 quando a janela pedida não tem nenhum dado. Esse caso falha do mesmo jeito, só que depois das 5 tentativas.
+
+## Fase 3: ETL de fundos (12/12/2026)
+
+D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolhas de implementação. D27 está em aberto.
+
+### D21. Quais fundos entram na base
+- **Decisão:** fundos financeiros (FIF) em funcionamento normal, não exclusivos, para público geral ou qualificado, das classes Renda Fixa, Multimercado, Ações e Cambial. Em classe com subclasses, público e exclusividade valem por subclasse, e cada subclasse é uma linha.
+- **Histórico:** 38 meses de informe diário (36 da janela mais longa, o mês corrente e um de folga).
+- **Motivo:** é o que uma pessoa física consegue comprar. Multimercado entra para ser reconhecido e reprovado com dados na tela, e não por falta deles.
+- **Fora da base:** fundo exclusivo, para investidor profissional, FIDC, FIP, FMP-FGTS e fundo encerrado. Recebem a resposta de "não encontrei dados". FIDC e FIP não estão no informe diário, e a CVM não tem um campo que diga "estruturado".
+- **Sem regra na filosofia:** fundo de ações ou cambial que não é FIC sai como `sem_regra_aplicavel`, salvo se o histórico curto o reprovar. Tabela e gráfico aparecem do mesmo jeito.
+
+### D22. FIC de renda fixa × fundo de fundos (4.2 × 4.4) — conflito
+- **Conflito:** a 4.4 deixa de fora fundo de fundos. A 4.2 manda a reserva para fundo DI, e 210 dos 336 fundos DI da base são FIC.
+- **Decisão:** FIC de renda fixa é aceito, sempre com condição e nunca com "recomenda" puro (`R44_FIC_RENDA_FIXA`). A mensagem diz que é FIC e que a 4.4 exclui fundo de fundos. FIC de qualquer outra classe fica de fora (`R44_FIC_FORA`).
+- **É dado, não código:** a lista fica em `classes_fic_aceitas`. Esvaziá-la com um UPDATE reprova todo FIC na hora, sem rodar o ETL.
+- **Descartada:** reprovar todo FIC. **Motivo:** a 4.2 quase não se aplicaria na prática, como em D1.
+
+### D23. Fundo DI é classificado pela denominação
+- **Campos estruturados testados, em 3.070 fundos de renda fixa:** o indicador de desempenho "DI de um dia" marca 1.376 fundos que não são referenciados DI. Cruzado com a classe ANBIMA de duração baixa, ainda marca 238 errados e perde 82 certos. As subclasses não têm campo para isso.
+- **Decisão:** fundo da classe Renda Fixa com "DI" e "Referenciado/Referenciada/Ref" na denominação, em qualquer ordem, e sem "Crédito Privado". Os dois padrões ficam em `padrao_nome_fundo_di` e `padrao_nome_fundo_di_exclusao`.
+- **Por que não fere a regra 1:** o padrão procura o termo que descreve o tipo do fundo. Nenhum fundo ou instituição é citado.
+- **Na tela (Fase 6):** `classe_fundo_origem = denominacao` deve aparecer como "classificado pela denominação".
+- **Consequência:** a classe é calculada no ETL. Mudar o padrão exige alterar o CSV e rodar o ETL (D15), ao contrário dos parâmetros lidos pelo motor.
+- **Fundo "Simples"** sem "Referenciado DI" no nome continua como `renda_fixa`.
+
+### D24. Prazo de resgate, público-alvo e dado ausente
+- **Fonte:** `extrato_fi.csv` da CVM. `liquidez_dias` = dias do pedido ao pagamento + carência. Quando o pagamento vem menor que a conversão, os dois são somados, porque o campo foi preenchido como prazo posterior à conversão.
+- **Extrato antigo:** é usado, e `data_extrato` deve aparecer na tela. Há extratos de 2015.
+- **Dias úteis ou corridos:** ficam em `liquidez_tipo_dia`; a regra compara só o número de dias.
+- **Liquidez nula** em 1.767 de 9.166 fundos: sem extrato, fundo fechado (não tem resgate) ou subclasse (pode ter prazo próprio, e o extrato é da classe). Nunca satisfaz regra de liquidez e gera a condição `R44_LIQUIDEZ_AUSENTE`. Pedido para a reserva dá "não recomenda".
+- **Público qualificado:** `R44_PUBLICO_RESTRITO` gera a condição "exige perfil qualificado". Só vale para fundo de renda fixa: num fundo de ações, sem outra regra, a condição sozinha viraria uma recomendação que a filosofia não dá.
+
+### D25. Cota: repetição, zero e salto
+- **Repetição na migração da RCVM 175:** em 2024 e 2025, 1.711 pares fundo e dia aparecem duas vezes, como fundo e como classe, às vezes com cota diferente. Fica a classe. Repetição dentro do mesmo tipo dá FALHA.
+- **Cota zerada ou negativa:** AVISO na silver (cerca de 1.000 linhas) e fora da gold.
+- **Salto acima de 50% em um dia:** rentabilidade nula com `motivo_nulo = salto_de_cota`. O plano previa 30%, e o ensaio com dados reais mostrou que seria errado: em 26/10/2026 o Ibovespa caiu 13,9%, e mais de cem fundos caíram de verdade mais de 30%.
+- **Limite conhecido:** desdobramento ou amortização abaixo de 50% não é detectado.
+- **Idade do fundo:** menor data entre a constituição do fundo, a da classe e a primeira cota. A data da classe sozinha foi reiniciada pela RCVM 175.
+
+### D26. % do CDI entre as mesmas datas
+- **Decisão:** a janela termina na última data em que há cota e CDI, e o CDI é medido exatamente entre as datas usadas na cota.
+- **Motivo:** o informe da CVM e o SGS param em dias diferentes. Um dia a mais de CDI em 12 meses muda o resultado em cerca de 0,4%, o bastante para trocar o veredito perto do piso.
+- **Benchmark:** CDI para todas as classes de fundo. Fundo de ações contra o Ibovespa depende da Fase 4.
+
+### D27. "Instituição grande" de um fundo (proposta para a Fase 4, aguardando decisão)
+- **Situação:** `emissor_segmento` de fundo está nulo, e por isso nenhum fundo DI é aceito na reserva até a Fase 4. `cnpj_administrador` e `cnpj_gestor` já estão gravados.
+- **Proposta:** cruzar os 8 primeiros dígitos do CNPJ do **administrador** com o cadastro de instituições individuais do IF.data (BCB), que traz conglomerado prudencial e segmento S1 a S5. As DTVMs dos bancos grandes já aparecem lá com o segmento do conglomerado.
+- **Por que não o gestor:** gestora não é supervisionada pelo BCB e costuma ficar fora do cadastro. Pelo gestor, 101 fundos DI com D+0 seriam S1; pelo administrador, 226.
+- **Ressalva:** cerca de 35 dos 246 fundos DI com administrador S1 têm gestora independente. A instituição grande, nesse caso, guarda e fiscaliza, mas não escolhe os ativos.
+- **Fonte:** a API Olinda do IFDATA responde HTTP 500 em 12/12/2026. O site do IF.data publica o mesmo cadastro (`www3.bcb.gov.br/ifdata/rest/arquivos`), com dados de setembro de 2026.
