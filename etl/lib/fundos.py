@@ -13,8 +13,7 @@ import numpy as np
 import pandas as pd
 
 from etl.lib import dq
-from etl.lib.transforma import (JANELAS_MESES, TOLERANCIA_INICIO_DIAS, FormatoInesperado, _inicio_alvo,
-                                rentabilidade, valor_em)
+from etl.lib.transforma import JANELAS_MESES, TOLERANCIA_INICIO_DIAS, FormatoInesperado, _inicio_alvo
 from src.texto import normalizar, termos
 
 URL_REGISTRO = "https://dados.cvm.gov.br/dados/FI/CAD/DADOS/registro_fundo_classe.zip"
@@ -272,45 +271,54 @@ def silver_informe(bronze_mes: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- gold
 
+def _ate(datas: np.ndarray, alvo: date) -> int:
+    """Posição do último ponto com data <= alvo em `datas` ordenado; -1 se não há."""
+    return int(np.searchsorted(datas, np.datetime64(alvo, "D"), side="right")) - 1
+
+
+def _dias(datas: pd.Series) -> np.ndarray:
+    return np.array(list(datas), dtype="datetime64[D]")
+
+
 def rentabilidade_fundos(fundo_ids: list[str], cotas: pd.DataFrame, cdi: pd.DataFrame,
                          data_max: date) -> pd.DataFrame:
     """12/24/36 meses por fundo, com o CDI exatamente entre as mesmas datas (decisoes.md D26).
 
     cotas: [fundo_id, data, cota] com cota > 0; cdi: [data, indice_acumulado]; data_max: última data do informe.
-    Rentabilidade nula sempre vem com motivo_nulo."""
-    cdi = cdi.sort_values("data").reset_index(drop=True)
-    fim_cdi = cdi["data"].iloc[-1]
+    Rentabilidade nula sempre vem com motivo_nulo. Mesma definição de transforma.rentabilidade, mas com busca
+    binária em vetores: são milhares de fundos, e comparar datas como objetos levava 150 ms por fundo no Job."""
+    cdi = cdi.sort_values("data")
+    d_cdi, v_cdi = _dias(cdi["data"]), cdi["indice_acumulado"].to_numpy(dtype="float64")
+    fim_cdi = d_cdi[-1].item()
     tol = TOLERANCIA_INICIO_DIAS["diaria"]
-    series = {k: g.sort_values("data").reset_index(drop=True) for k, g in cotas.groupby("fundo_id")}
+    series = {k: (_dias(g["data"]), g["cota"].to_numpy(dtype="float64"))
+              for k, g in cotas.sort_values(["fundo_id", "data"]).groupby("fundo_id")}
     linhas = []
     for fid in fundo_ids:
-        g = series.get(fid)
+        d, v = series.get(fid, (d_cdi[:0], v_cdi[:0]))
         # Fundo e CDI terminam no mesmo dia: um dia a mais de CDI já muda o veredito perto do piso.
-        ultimo = valor_em(g["data"], g["cota"], fim_cdi) if g is not None else None
-        fim = ultimo[0] if ultimo else min(fim_cdi, data_max)
+        f = _ate(d, fim_cdi)
+        fim = d[f].item() if f >= 0 else min(fim_cdi, data_max)
         for meses in JANELAS_MESES:
             alvo = _inicio_alvo(fim, meses)
-            r, motivo = None, None
-            if ultimo is None:
+            rent, motivo, inicio = None, None, alvo
+            if f < 0:
                 motivo = "sem_cotas"
-            elif (data_max - g["data"].iloc[-1]).days > dq.MAX_DIAS_ATRASO_DIARIO:
+            elif (data_max - d[-1].item()).days > dq.MAX_DIAS_ATRASO_DIARIO:
                 motivo = "cota_desatualizada"
+            elif (i := _ate(d, alvo)) < 0:
+                motivo = "historico_insuficiente"
+            elif (alvo - d[i].item()).days > tol:
+                motivo = "buraco_no_inicio_da_janela"
+            elif np.abs(v[i + 1:f + 1] / v[i:f] - 1).max(initial=0) > dq.MAX_SALTO_COTA:
+                motivo = "salto_de_cota"
             else:
-                r = rentabilidade(g["data"], g["cota"], fim, meses, tol)
-                if r is None:
-                    motivo = "historico_insuficiente" if g["data"].iloc[0] > alvo else "buraco_no_inicio_da_janela"
-                else:
-                    v = g.loc[(g["data"] >= r["data_inicio"]) & (g["data"] <= fim), "cota"].to_numpy()
-                    if np.abs(v[1:] / v[:-1] - 1).max(initial=0) > dq.MAX_SALTO_COTA:
-                        r, motivo = None, "salto_de_cota"
-            inicio = r["data_inicio"] if r else alvo
-            a = valor_em(cdi["data"], cdi["indice_acumulado"], inicio)
-            b = valor_em(cdi["data"], cdi["indice_acumulado"], fim)
-            bm = b[1] / a[1] - 1 if a and b else None
+                rent, inicio = float(v[f] / v[i] - 1), d[i].item()
+            a, b = _ate(d_cdi, inicio), _ate(d_cdi, fim)
+            bm = float(v_cdi[b] / v_cdi[a] - 1) if a >= 0 and b >= 0 else None
             linhas.append({"fundo_id": fid, "janela_meses": meses, "data_ref": fim, "data_inicio": inicio,
-                           "rentabilidade": r["rentabilidade"] if r else None, "benchmark": "cdi",
-                           "rentabilidade_benchmark": bm,
-                           "pct_benchmark": r["rentabilidade"] / bm if r and bm else None, "motivo_nulo": motivo})
+                           "rentabilidade": rent, "benchmark": "cdi", "rentabilidade_benchmark": bm,
+                           "pct_benchmark": rent / bm if rent is not None and bm else None, "motivo_nulo": motivo})
     return pd.DataFrame(linhas)
 
 
