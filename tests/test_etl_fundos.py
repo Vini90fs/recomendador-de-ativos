@@ -116,6 +116,26 @@ def test_universo_vazio_falha():
         F.universo(pd.DataFrame([_classe(situacao="Novo nome")]), pd.DataFrame([], columns=list(_sub())))
 
 
+@pytest.mark.parametrize("campo, valor", [("exclusivo", "Sim"), ("publico_alvo", "Varejo"), ("classe_cotas", "Sim"),
+                                          ("forma_condominio", "Misto")])
+def test_valor_novo_da_cvm_falha_em_vez_de_virar_dado_ausente(campo, valor):
+    with pytest.raises(FormatoInesperado, match=f"valores novos em {campo}"):
+        F.universo(pd.DataFrame([_classe(**{campo: valor})]), pd.DataFrame([], columns=list(_sub())))
+    if campo in _sub():
+        with pytest.raises(FormatoInesperado, match=f"registro_subclasse: valores novos em {campo}"):
+            F.universo(pd.DataFrame([_classe()]), pd.DataFrame([_sub(**{campo: valor})]))
+
+
+def test_coluna_sem_dado_em_todos_os_fundos_e_falha(parametros):
+    """Um fundo com prazo e outro sem: AVISO. Nenhum com prazo: FALHA, a gold anterior fica."""
+    classes = [_classe(), _classe(cnpj_classe="00000000000002", id_registro_classe="11")]
+    def resultado(extratos):
+        linhas = dq.checar_fundos_cadastro(_silver(parametros, classes, extratos=extratos))
+        return {x["checagem"]: x["resultado"] for x in linhas}["liquidez_dias_sem_dado"]
+    assert resultado([_extrato()]) == dq.AVISO
+    assert resultado([]) == dq.FALHA
+
+
 def test_classe_com_subclasses_vira_uma_linha_por_subclasse_e_o_publico_vem_da_subclasse(parametros):
     s = _silver(parametros, [_classe(publico_alvo="", exclusivo="")], extratos=[_extrato()],
                 subs=[_sub(), _sub(id_subclasse="S2", publico_alvo="Profissional"), _sub(id_subclasse="S3", exclusivo="S")])

@@ -30,6 +30,9 @@ TIPO_CLASSE_FIF = "CLASSES DE COTAS DE FUNDOS FIF"
 SITUACAO_ATIVA = "EM FUNCIONAMENTO NORMAL"
 PUBLICOS = {"PUBLICO GERAL": "publico_geral", "QUALIFICADO": "qualificado"}
 CLASSES = {"RENDA FIXA": "renda_fixa", "MULTIMERCADO": "multimercado", "ACOES": "acoes", "CAMBIAL": "cambial"}
+# Valores que a CVM usa hoje nestas colunas, normalizados. Vazio é dado ausente; qualquer outro é formato novo.
+VALORES_CONHECIDOS = {"publico_alvo": {*PUBLICOS, "PROFISSIONAL"}, "exclusivo": {"S", "N"}, "classe_cotas": {"S", "N"},
+                      "forma_condominio": {"ABERTO", "FECHADO"}}
 
 COLUNAS_FUNDO = ["ID_Registro_Fundo", "CNPJ_Fundo", "Data_Constituicao", "Situacao", "CNPJ_Administrador",
                  "Administrador", "Tipo_Pessoa_Gestor", "CPF_CNPJ_Gestor", "Gestor"]
@@ -148,6 +151,16 @@ def _menor_data(a: pd.Series, b: pd.Series) -> list[date | None]:
     return [min((d for d in par if isinstance(d, date)), default=None) for par in zip(a, b)]
 
 
+def _exigir_valores_conhecidos(df: pd.DataFrame, nome: str) -> None:
+    """Valor novo numa coluna que decide quem entra na base ou qual regra dispara: FormatoInesperado.
+    Sem isto, um "Sim" no lugar de "S" viraria dado ausente ou fundo exclusivo na base, sem aviso."""
+    for coluna, conhecidos in VALORES_CONHECIDOS.items():
+        if coluna in df:
+            novos = set(df[coluna].map(normalizar)) - conhecidos - {""}
+            if novos:
+                raise FormatoInesperado(f"{nome}: valores novos em {coluna}: {sorted(novos)[:10]}")
+
+
 def universo(registro_classe: pd.DataFrame, registro_subclasse: pd.DataFrame) -> pd.DataFrame:
     """Classes (e subclasses) que entram na base, uma linha por série de cota (decisoes.md D21).
 
@@ -158,10 +171,12 @@ def universo(registro_classe: pd.DataFrame, registro_subclasse: pd.DataFrame) ->
     c["classe_fundo"] = c["classificacao"].map(lambda v: CLASSES.get(normalizar(v)))
     c = c[(c["tipo_classe"].map(normalizar) == TIPO_CLASSE_FIF) & (c["situacao"].map(normalizar) == SITUACAO_ATIVA)
           & c["classe_fundo"].notna()]
+    _exigir_valores_conhecidos(c, "registro_classe")
     # A CVM repete alguns CNPJs com registros diferentes: fica o mais recente.
     c = c.sort_values(["data_registro", "id_registro_classe"]).drop_duplicates("cnpj", keep="last")
 
     s = registro_subclasse[registro_subclasse["situacao"].map(normalizar) == SITUACAO_ATIVA]
+    _exigir_valores_conhecidos(s, "registro_subclasse")
     s = s.drop_duplicates(["id_registro_classe", "id_subclasse"], keep="last")
     com_sub = c["id_registro_classe"].isin(s["id_registro_classe"])
 

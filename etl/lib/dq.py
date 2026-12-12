@@ -194,7 +194,9 @@ def checar_fundos_cadastro(df: pd.DataFrame, tabela: str = "silver.fundos_cadast
         out.append(linha(tabela, f"fundos_{classe}", OK if n else FALHA, f"{n} fundos", n))
     for col in ("eh_fic", "data_constituicao", "liquidez_dias", "cnpj_administrador"):
         n = int(df[col].isna().sum())
-        out.append(linha(tabela, f"{col}_sem_dado", AVISO if n else OK, f"{n} de {len(df)} fundos", n))
+        # Alguns sem dado é esperado; todos sem dado é a fonte que mudou.
+        out.append(linha(tabela, f"{col}_sem_dado", FALHA if n == len(df) else AVISO if n else OK,
+                         f"{n} de {len(df)} fundos", n))
     return out
 
 
