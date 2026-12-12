@@ -37,3 +37,7 @@ alocacao_rf_pos,0.40,float,Referência da renda fixa em pós-fixado (4.3)
 alocacao_rf_ipca,0.40,float,Referência da renda fixa em IPCA+ (4.3)
 alocacao_rf_pre,0.20,float,Referência da renda fixa em prefixado (4.3)
 liquidez_referencia_longo_prazo_dias,30,int,Escada de liquidez: liquidez de referência para prazos a partir de varal_min_anos (4.4); usada no texto da regra
+classes_fic_aceitas,"[""renda_fixa"", ""di""]",json,Classes em que um FIC é aceito com condição; FIC de outra classe é fundo de fundos e fica de fora (4.2 x 4.4). Lista vazia reprova todo FIC
+publicos_alvo_restritos,"[""qualificado"", ""profissional""]",json,Públicos-alvo de fundo que exigem perfil específico do investidor (4.4)
+padrao_nome_fundo_di,^(?=.*\bDI\b)(?=.*\bREF(ERENCIAD[OA])?\b),str,"Expressão regular sobre a denominação normalizada (maiúsculas, sem acento) que marca fundo de renda fixa como DI; a CVM não tem campo para isso. Usado pelo ETL de fundos"
+padrao_nome_fundo_di_exclusao,\bCRED(ITO)? PRIV(ADO)?\b,str,Expressão regular que impede a classificação como DI mesmo com o padrão acima (crédito privado). Usado pelo ETL de fundos
