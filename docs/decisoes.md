@@ -168,7 +168,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ## Fase 3: ETL de fundos (12/12/2026)
 
-D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolhas de implementação. D27 foi aprovada em 12/12/2026 e será implementada na Fase 4.
+D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolhas de implementação. D27 foi aprovada em 12/12/2026 e implementada na Fase 4 (D36).
 
 ### D21. Quais fundos entram na base
 - **Decisão:** fundos financeiros (FIF) em funcionamento normal, não exclusivos, para público geral ou qualificado, das classes Renda Fixa, Multimercado, Ações e Cambial. Em classe com subclasses, público e exclusividade valem por subclasse, e cada subclasse é uma linha.
@@ -215,13 +215,13 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Motivo:** o informe da CVM e o SGS param em dias diferentes. Um dia a mais de CDI em 12 meses muda o resultado em cerca de 0,4%, o bastante para trocar o veredito perto do piso.
 - **Benchmark:** CDI para todas as classes de fundo. Fundo de ações contra o Ibovespa depende da Fase 4.
 
-### D27. "Instituição grande" de um fundo é o administrador (aprovada pelo usuário; implementação na Fase 4)
-- **Situação:** `emissor_segmento` de fundo está nulo, e por isso nenhum fundo DI é aceito na reserva até a Fase 4. `cnpj_administrador` e `cnpj_gestor` já estão gravados.
+### D27. "Instituição grande" de um fundo é o administrador (aprovada pelo usuário; implementada na Fase 4)
+- **Situação ao decidir:** `emissor_segmento` de fundo estava nulo, e por isso nenhum fundo DI era aceito na reserva.
 - **Decisão:** cruzar os 8 primeiros dígitos do CNPJ do **administrador** com o cadastro de instituições individuais do IF.data (BCB), que traz conglomerado prudencial e segmento S1 a S5. As DTVMs dos bancos grandes já aparecem lá com o segmento do conglomerado.
 - **Por que não o gestor:** gestora não é supervisionada pelo BCB e costuma ficar fora do cadastro. Pelo gestor, 101 fundos DI com D+0 seriam S1; pelo administrador, 226.
 - **Ressalva:** cerca de 35 dos 246 fundos DI com administrador S1 têm gestora independente. A instituição grande, nesse caso, guarda e fiscaliza, mas não escolhe os ativos.
-- **Gestor:** o segmento do gestor também é gravado, e a tela mostra os dois. Se for barato, gestora independente gera "recomenda com condição".
-- **Fonte:** a API Olinda do IFDATA responde HTTP 500 em 12/12/2026. O site do IF.data publica o mesmo cadastro (`www3.bcb.gov.br/ifdata/rest/arquivos`), com dados de setembro de 2026.
+- **Gestor:** o segmento do gestor também é gravado, e a tela mostra os dois. Gestor que não é de segmento grande gera uma condição (D36).
+- **Fonte:** API Olinda do BCB (D36). Ela respondia HTTP 500 quando esta decisão foi tomada e voltou no mesmo dia.
 
 ## Fase 4: correções do motor (12/12/2026, aprovadas pelo usuário)
 
@@ -268,6 +268,16 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Nome comercial nunca conta** ("Agro", "Terra"): não é categoria regulatória, e usá-lo seria julgar pelo nome (regra 1).
 - **Como se mede "rural":** termos no nome, no endereço e na descrição do imóvel (fazenda, zona rural, silo, hectare e parecidos).
 
+### D36. Tabela de emissores (`gold.ref_emissores`)
+- **Fonte:** `IfDataCadastro`, API Olinda do BCB, que é a interface documentada. O ETL usa o trimestre mais recente publicado: a API responde 200 com lista vazia para trimestre ainda não publicado, então ele recua até 5 trimestres e, se nenhum tiver dados, dá `raise`.
+- **Quem entra:** só instituição ativa (`Situacao = A`): 1.666 na posição de setembro de 2026, 69 delas em S1. Instituição em liquidação ou encerrada não entra e cai em "não encontrei dados do emissor".
+- **Segmento ausente:** 155 instituições ativas, quase todas de pagamento, não têm segmento no BCB. Fica nulo, nunca estimado pelo conglomerado.
+- **Apelidos:** `etl/seeds/ref_emissores_aliases.csv` liga o nome comercial ao CNPJ, e só isso. O porte não pode ser digitado: `check_no_hardcode` reprova uma coluna de segmento nesse arquivo. Apelido que aponte para CNPJ fora do cadastro dá FALHA.
+- **Gestor do fundo:** `gold.fundos` ganhou `gestor_segmento`, e o motor, o campo de mesmo nome. Num fundo que se enquadra na reserva, gestor que não é de segmento grande gera a condição `R42_GESTOR_FORA_DO_CADASTRO`, nunca reprovação.
+- **O aviso do gestor não prova independência:** dos 226 fundos DI D+0 com administrador S1, 125 recebem o aviso, e 97 deles têm gestora dos próprios grupos dos bancos grandes, que não é supervisionada pelo BCB e por isso não está no cadastro. A mensagem diz isso. **Descartada:** ligar a gestora ao banco pelo nome, porque seria julgar por nome (regra 1).
+- **Fora:** porte de empresa não financeira ("empresa gigante"). Toda debênture recebe "não encontrei dados do emissor".
+
 ## Limitações a citar no README
 - **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente não é detectado como vencido (D29).
 - **Imóvel rural por busca de texto:** a busca erra nos dois sentidos. No teste, marcou como rural a maioria dos imóveis de um FII de hospital e de um de shopping, e deixou de marcar fazendas escritas como "FAZ.". Um falso positivo custa uma condição a mais, nunca uma reprovação sem o termo "Fiagro" (D35).
+- **Debênture e outros créditos privados:** não há tabela de porte de empresas, então o emissor nunca é reconhecido e a resposta é "não recomenda" por falta de dados (D36).
