@@ -235,7 +235,7 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Vencido:** ano de vencimento anterior ao ano de referência dá "não recomenda" (`R43_TITULO_VENCIDO`). Antes saía recomendado para "objetivos com data". **Limitação:** o motor recebe só o ano, e um título vencido há meses no próprio ano corrente não é detectado.
 - **Depois do objetivo:** a 4.3 manda levar o título até o vencimento. Se ele vence depois do prazo do objetivo, o dinheiro não está disponível na data: "não recomenda" (`R43_VENCE_DEPOIS_DO_OBJETIVO`). A folga aceita é `tolerancia_vencimento_objetivo_anos` (0).
 - **Campo derivado novo:** `anos_alem_do_objetivo`, porque uma condição compara um campo com um valor ou parâmetro, nunca com outro campo. **Descartada:** criar um operador que compara dois campos, que complicaria a gramática por um único caso.
-- **Exceção:** CDB com liquidez até `liquidez_max_reserva_dias`. O resgate não depende do vencimento. LCI e LCA não entram na exceção.
+- **Exceção:** renda fixa bancária (CDB, LCI ou LCA) com liquidez até `liquidez_max_reserva_dias`, sem olhar o tipo. O resgate não depende do vencimento. *(A primeira versão aceitava só CDB; ampliada pelo usuário em 12/12/2026.)*
 - **Reserva:** fica fora desta regra, porque `R42_RESERVA_SO_PRODUTOS_ACEITOS` já decide.
 
 ### D30. FII sem tipo ou híbrido e fundo sem classe (critério da D10)
@@ -259,3 +259,15 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **O corte não vem do enunciado.** A 4.4 fixa piso só para fundo. Sem piso, um CDB de banco grande a 70% do CDI saía "recomenda" pleno.
 - **Decisão:** abaixo de `piso_cdi_rf_bancaria` (0,90) o título recebe condição, nunca reprovação. Exatamente 90% não dispara.
 - **Isentos** são comparados pelo equivalente bruto (4.3), não pela taxa nominal: com IR de 15%, uma LCI a 80% do CDI equivale a 94,1% e passa; a 76%, equivale a 89,4% e recebe a condição. Por isso são duas regras, `R43_PISO_CDI_BANCARIA` e `R43_PISO_CDI_BANCARIA_ISENTO`, com o mesmo parâmetro.
+
+### D35. Quando um FII é de agro (4.5)
+- **Problema:** a 4.5 exclui FII de agro, mas o informe da CVM não tem esse campo (`Segmento_Atuacao` diz "Outros" ou "Multicategoria").
+- **Agro, e portanto reprovado:** denominação com o termo regulatório "Fiagro" **e** maioria de imóveis rurais. "Fiagro" é o nome legal da categoria (Fundo de Investimento nas Cadeias Produtivas Agroindustriais, Lei 14.130/2021).
+- **Meio-termo:** maioria de imóveis rurais sem "Fiagro" na denominação deixa `tipo_fii` nulo. O FII recebe "recomenda com condição", com o aviso de conferir se é de agro (`R45_TIPO_NAO_DEFINIDO`).
+- **Por que o meio-termo:** no informe de 2026, só 6 dos 1.456 FIIs têm "Fiagro" no nome, e só 1 deles está em bolsa. Sem ele, FIIs de fazendas e silos que passam no multi-multi-multi sairiam "recomenda" como tijolo.
+- **Nome comercial nunca conta** ("Agro", "Terra"): não é categoria regulatória, e usá-lo seria julgar pelo nome (regra 1).
+- **Como se mede "rural":** termos no nome, no endereço e na descrição do imóvel (fazenda, zona rural, silo, hectare e parecidos).
+
+## Limitações a citar no README
+- **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente não é detectado como vencido (D29).
+- **Imóvel rural por busca de texto:** a busca erra nos dois sentidos. No teste, marcou como rural a maioria dos imóveis de um FII de hospital e de um de shopping, e deixou de marcar fazendas escritas como "FAZ.". Um falso positivo custa uma condição a mais, nunca uma reprovação sem o termo "Fiagro" (D35).
