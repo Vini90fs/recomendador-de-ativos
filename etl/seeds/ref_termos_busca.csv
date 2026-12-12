@@ -1,0 +1,49 @@
+# Referência: termos usados na busca de fundo por nome (gold.ref_termos_busca).
+# Fonte: lista própria do projeto, montada em 12/12/2026 a partir das abreviações que aparecem em Denominacao_Social
+#   de registro_classe.csv (CVM, https://dados.cvm.gov.br/dados/FI/CAD/DADOS/). Não contém nome de fundo nem de instituição.
+# termo: palavra já normalizada (maiúsculas, sem acento). expansao: forma por extenso; vazia = termo genérico, ignorado na busca.
+# A mesma lista vale para a denominação (nome_busca, no ETL) e para o que o usuário digita (no app).
+termo,expansao
+CRED,CREDITO
+PRIV,PRIVADO
+RF,RENDA FIXA
+FIRF,RENDA FIXA
+FIM,MULTIMERCADO
+MULT,MULTIMERCADO
+FIA,ACOES
+ACAO,ACOES
+REF,REFERENCIADO
+REFERENCIADA,REFERENCIADO
+PREVIDENCIA,PREV
+LP,LONGO PRAZO
+CIC,FIC
+COTAS,FIC
+COTA,FIC
+INCENTIVADA,INCENTIVADO
+FUNDO,
+FUNDOS,
+FI,
+FIF,
+FINANCEIRO,
+FINANCEIROS,
+CLASSE,
+SUBCLASSE,
+CI,
+INVESTIMENTO,
+INVESTIMENTOS,
+INVEST,
+RESPONSABILIDADE,
+RESP,
+LIMITADA,
+LTDA,
+DE,
+DA,
+DO,
+DAS,
+DOS,
+EM,
+E,
+NO,
+NA,
+A,
+O,

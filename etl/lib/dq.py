@@ -17,6 +17,9 @@ MAX_DIAS_ATRASO_DIARIO = 10
 MAX_DIAS_SEM_DADO_MENSAL = 31
 # IPCA é publicado por volta do dia 10 do mês seguinte: o último mês pode ter até ~75 dias.
 MAX_DIAS_ATRASO_MENSAL = 75
+# Fundo: variação da cota em um dia acima disto indica desdobramento, amortização ou erro, não rendimento.
+# 30% seria pouco: em 26/10/2026 a bolsa caiu 14% e vários fundos de ações caíram de verdade mais de 30%.
+MAX_SALTO_COTA = 0.50
 
 
 class QualidadeReprovada(RuntimeError):
@@ -176,4 +179,76 @@ def checar_rentabilidade(df: pd.DataFrame, chave: list[str], tabela: str) -> lis
         n = int((df["benchmark"].notna() & df["rentabilidade_benchmark"].isna()).sum())
         out.append(linha(tabela, "benchmark_ausente", FALHA if n else OK,
                          f"{n} linhas com benchmark indicado e sem rentabilidade dele", n))
+    return out
+
+
+# ---------------------------------------------------------------- fundos (CVM)
+
+def checar_fundos_cadastro(df: pd.DataFrame, tabela: str = "silver.fundos_cadastro") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["fundo_id"], FALHA)]
+    for col in ("classe_fundo", "publico_alvo", "nome_busca"):
+        n = int((df[col].isna() | (df[col].astype(str).str.strip() == "")).sum())
+        out.append(linha(tabela, f"{col}_ausente", FALHA if n else OK, f"{n} fundos", n))
+    for classe in ("renda_fixa", "di", "multimercado", "acoes", "cambial"):
+        n = int((df["classe_fundo"] == classe).sum())
+        out.append(linha(tabela, f"fundos_{classe}", OK if n else FALHA, f"{n} fundos", n))
+    for col in ("eh_fic", "data_constituicao", "liquidez_dias", "cnpj_administrador"):
+        n = int(df[col].isna().sum())
+        out.append(linha(tabela, f"{col}_sem_dado", AVISO if n else OK, f"{n} de {len(df)} fundos", n))
+    return out
+
+
+def estatisticas_informe(df: pd.DataFrame) -> dict:
+    """Contagens de um mês de silver.fundos_informe. Os meses não se sobrepõem, então dá para somar."""
+    return {"linhas": len(df), "chave_repetida": int(df.duplicated(["fundo_id", "data"]).sum()),
+            "cota_invalida": int((~(df["cota"] > 0)).sum()), "pl_invalido": int((~(df["patrimonio"] > 0)).sum()),
+            "ultima": max(df["data"]) if len(df) else None}
+
+
+def checar_informe(por_mes: dict[str, dict], hoje: date, tabela: str = "silver.fundos_informe") -> list[dict]:
+    """por_mes: aaaamm -> estatisticas_informe()."""
+    vazios = [m for m, e in por_mes.items() if not e["linhas"]]
+    soma = {k: sum(e[k] for e in por_mes.values()) for k in ("linhas", "chave_repetida", "cota_invalida", "pl_invalido")}
+    ultima = max((e["ultima"] for e in por_mes.values() if e["ultima"]), default=None)
+    atraso = (hoje - ultima).days if ultima else None
+    return [
+        linha(tabela, "linhas", OK if soma["linhas"] else FALHA, f"{soma['linhas']} linhas", soma["linhas"]),
+        linha(tabela, "meses_vazios", FALHA if vazios or not por_mes else OK,
+              f"{len(por_mes)} meses, vazios: {vazios}", len(vazios)),
+        linha(tabela, "duplicidade_chave_fundo_id_data", FALHA if soma["chave_repetida"] else OK,
+              f"{soma['chave_repetida']} repetidas", soma["chave_repetida"]),
+        linha(tabela, "cota_zerada_ou_negativa", AVISO if soma["cota_invalida"] else OK,
+              f"{soma['cota_invalida']} linhas; não entram na gold", soma["cota_invalida"]),
+        linha(tabela, "patrimonio_zerado_ou_negativo", AVISO if soma["pl_invalido"] else OK,
+              f"{soma['pl_invalido']} linhas", soma["pl_invalido"]),
+        linha(tabela, "atualizacao", FALHA if ultima is None else AVISO if atraso > MAX_DIAS_ATRASO_DIARIO else OK,
+              f"última data {ultima} ({atraso} dias)", atraso),
+    ]
+
+
+def checar_fundos_historico(e: dict, tabela: str = "gold.fundos_historico") -> list[dict]:
+    """e: {linhas, chave_repetida, cota_invalida, fundos, fundos_com_buraco}, calculado em SQL no notebook."""
+    return [
+        linha(tabela, "linhas", OK if e["linhas"] else FALHA, f"{e['linhas']} linhas", e["linhas"]),
+        linha(tabela, "duplicidade_chave_fundo_id_data", FALHA if e["chave_repetida"] else OK,
+              f"{e['chave_repetida']} repetidas", e["chave_repetida"]),
+        linha(tabela, "cota_zerada_ou_negativa", FALHA if e["cota_invalida"] else OK,
+              f"{e['cota_invalida']} linhas", e["cota_invalida"]),
+        linha(tabela, "buracos_por_fundo", AVISO if e["fundos_com_buraco"] else OK,
+              f"{e['fundos_com_buraco']} de {e['fundos']} fundos com intervalo > {MAX_DIAS_SEM_DADO_DIARIO} dias",
+              e["fundos_com_buraco"]),
+    ]
+
+
+def checar_fundos_gold(df: pd.DataFrame, rentab: pd.DataFrame, tabela: str = "gold.fundos") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["fundo_id"], FALHA)]
+    sem = int(df["data_ref"].isna().sum())
+    out.append(linha(tabela, "sem_cotas", FALHA if sem == len(df) else AVISO if sem else OK,
+                     f"{sem} de {len(df)} fundos sem cota válida no período", sem))
+    n = int((pd.to_numeric(df["historico_anos"]) < 0).sum())
+    out.append(linha(tabela, "historico_negativo", FALHA if n else OK, f"{n} fundos", n))
+    for motivo in ("salto_de_cota", "cota_desatualizada", "buraco_no_inicio_da_janela"):
+        n = int(rentab.loc[rentab["motivo_nulo"] == motivo, "fundo_id"].nunique())
+        out.append(linha("gold.fundos_rentabilidade", motivo, AVISO if n else OK,
+                         f"{n} fundos com rentabilidade nula por isso", n))
     return out

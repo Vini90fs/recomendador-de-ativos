@@ -13,6 +13,32 @@ ESQUEMAS = {
         "taxa_venda_manha STRING, pu_compra_manha STRING, pu_venda_manha STRING, pu_base_manha STRING, "
         "fonte_url STRING, ingerido_em TIMESTAMP",
         "PrecoTaxaTesouroDireto.csv (Tesouro Transparente) como veio; colunas renomeadas para snake_case."),
+    "bronze.cvm_registro_fundo": (
+        "id_registro_fundo STRING, cnpj_fundo STRING, data_constituicao STRING, situacao STRING, "
+        "cnpj_administrador STRING, administrador STRING, tipo_pessoa_gestor STRING, cpf_cnpj_gestor STRING, "
+        "gestor STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "registro_fundo.csv (CVM, RCVM 175): colunas usadas, valores como vieram."),
+    "bronze.cvm_registro_classe": (
+        "id_registro_fundo STRING, id_registro_classe STRING, cnpj_classe STRING, data_registro STRING, "
+        "data_constituicao STRING, tipo_classe STRING, denominacao_social STRING, situacao STRING, "
+        "classificacao STRING, indicador_desempenho STRING, classe_cotas STRING, classificacao_anbima STRING, "
+        "forma_condominio STRING, exclusivo STRING, publico_alvo STRING, fonte_url STRING, ingerido_em "
+        "TIMESTAMP",
+        "registro_classe.csv (CVM, RCVM 175): colunas usadas, valores como vieram."),
+    "bronze.cvm_registro_subclasse": (
+        "id_registro_classe STRING, id_subclasse STRING, denominacao_social STRING, situacao STRING, "
+        "forma_condominio STRING, exclusivo STRING, publico_alvo STRING, fonte_url STRING, ingerido_em "
+        "TIMESTAMP",
+        "registro_subclasse.csv (CVM, RCVM 175): colunas usadas, valores como vieram."),
+    "bronze.cvm_extrato": (
+        "cnpj_fundo_classe STRING, dt_comptc STRING, qt_dia_conversao_cota STRING, qt_dia_resgate_cotas "
+        "STRING, qt_dia_pagto_resgate STRING, tp_dia_pagto_resgate STRING, fonte_url STRING, ingerido_em "
+        "TIMESTAMP",
+        "extrato_fi.csv (CVM): prazos de resgate por fundo, valores como vieram."),
+    "bronze.cvm_informe_diario": (
+        "mes STRING, tp_fundo_classe STRING, cnpj_fundo_classe STRING, id_subclasse STRING, dt_comptc STRING, vl_quota STRING, "
+        "vl_patrim_liq STRING, nr_cotst STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "Informe diário de fundos (CVM), últimos meses, só fundos do universo (decisoes.md D21), valores como vieram."),
     # ---------------- silver: tipado, deduplicado
     "silver.indicadores": (
         "indicador STRING, periodicidade STRING, data DATE, valor DOUBLE",
@@ -23,6 +49,16 @@ ESQUEMAS = {
         "pu_compra DOUBLE, pu_venda DOUBLE, pu_base DOUBLE",
         "Preços e taxas do Tesouro Direto, taxas como fração. pu_compra = 0 indica título fora de oferta. "
         "Chave: tipo_titulo, vencimento, data_base."),
+    "silver.fundos_cadastro": (
+        "fundo_id STRING, cnpj STRING, id_subclasse STRING, nome STRING, nome_busca STRING, classe_cvm "
+        "STRING, classe_anbima STRING, classe_fundo STRING, classe_fundo_origem STRING, eh_fic BOOLEAN, "
+        "publico_alvo STRING, condominio STRING, indicador_desempenho STRING, data_constituicao DATE, "
+        "liquidez_dias INT, liquidez_tipo_dia STRING, data_extrato DATE, cnpj_administrador STRING, "
+        "administrador STRING, cnpj_gestor STRING, gestor STRING",
+        "Fundos do universo (decisoes.md D21), uma linha por CNPJ ou CNPJ + subclasse. classe_fundo_origem = denominacao quando DI veio do nome (D23). Chave: fundo_id."),
+    "silver.fundos_informe": (
+        "fundo_id STRING, data DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
+        "Cota, patrimônio e cotistas por dia. Pode ter cota zerada (fica fora da gold). Chave: fundo_id, data."),
     # ---------------- gold: pronto para o app
     "gold.benchmarks": (
         "benchmark STRING, periodicidade STRING, data DATE, variacao DOUBLE, indice_acumulado DOUBLE",
@@ -47,6 +83,24 @@ ESQUEMAS = {
         "rentabilidade DOUBLE, benchmark STRING, rentabilidade_benchmark DOUBLE, motivo_nulo STRING",
         "Variação do PU base em 12/24/36 meses por título ativo e do benchmark em janela de mesmo tamanho (IPCA: meses cheios até o último publicado). "
         "Null com motivo_nulo = paga_cupom (decisoes.md D17), historico_insuficiente ou buraco_no_inicio_da_janela."),
+    "gold.fundos": (
+        "fundo_id STRING, cnpj STRING, id_subclasse STRING, nome STRING, nome_busca STRING, classe STRING, "
+        "classe_fundo STRING, classe_fundo_origem STRING, classe_cvm STRING, classe_anbima STRING, eh_fic "
+        "BOOLEAN, publico_alvo STRING, condominio STRING, liquidez_dias INT, liquidez_tipo_dia STRING, "
+        "data_extrato DATE, data_constituicao DATE, historico_anos DOUBLE, rentab_vs_cdi_12m DOUBLE, "
+        "emissor_segmento STRING, cnpj_administrador STRING, administrador STRING, cnpj_gestor STRING, gestor "
+        "STRING, indicador_desempenho STRING, data_ref DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
+        "Um fundo por linha, com as características do motor e a última cota. liquidez_dias vale na data_extrato. emissor_segmento é nulo até a Fase 4 (D27). Chave: fundo_id."),
+    "gold.fundos_historico": (
+        "fundo_id STRING, data DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
+        "Histórico diário de cota (sempre > 0), patrimônio e cotistas. Chave: fundo_id, data."),
+    "gold.fundos_rentabilidade": (
+        "fundo_id STRING, janela_meses INT, data_ref DATE, data_inicio DATE, rentabilidade DOUBLE, benchmark "
+        "STRING, rentabilidade_benchmark DOUBLE, pct_benchmark DOUBLE, motivo_nulo STRING",
+        "Rentabilidade em 12/24/36 meses e % do CDI entre as mesmas datas (D26). Null com motivo_nulo = sem_cotas, cota_desatualizada, historico_insuficiente, buraco_no_inicio_da_janela ou salto_de_cota."),
+    "gold.ref_termos_busca": (
+        "termo STRING, expansao STRING",
+        "Abreviações e termos genéricos da busca por nome. Fonte de verdade: etl/seeds/ref_termos_busca.csv."),
     "gold.regras": (
         "regra_id STRING, secao STRING, nome STRING, classe_alvo STRING, condicao STRING, efeito STRING, "
         "objetivo STRING, mensagem STRING, alternativa STRING, prioridade INT, ativa BOOLEAN",

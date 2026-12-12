@@ -41,6 +41,42 @@ def gravar(spark, pdf: pd.DataFrame, tabela: str) -> int:
     return len(pdf)
 
 
+def _comentar(spark, tabela: str) -> None:
+    _, comentario = ESQUEMAS[tabela]
+    spark.sql(f"COMMENT ON TABLE {nome_completo(tabela)} IS '{comentario.replace(chr(39), chr(39) * 2)}'")
+
+
+def gravar_lotes(spark, lotes, tabela: str, conferir=None) -> int:
+    """Substitui a tabela inteira a partir de vários DataFrames (um iterável), sem juntar tudo na memória.
+
+    Os lotes vão para uma tabela de carga; só depois do último ela substitui a definitiva, num comando só.
+    `conferir()` roda entre os dois passos (checagens de qualidade). Se um lote ou a conferência falhar, a
+    tabela definitiva fica como estava e a carga é apagada na execução seguinte."""
+    alvo = nome_completo(tabela)
+    carga = f"{alvo}__carga"
+    spark.sql(f"DROP TABLE IF EXISTS {carga}")
+    total = 0
+    for pdf in lotes:
+        para_spark(spark, pdf, tabela).write.mode("append").saveAsTable(carga)
+        total += len(pdf)
+    if not total:
+        raise ValueError(f"{tabela}: nenhum lote para gravar")
+    if conferir:
+        conferir()
+    spark.sql(f"CREATE OR REPLACE TABLE {alvo} AS SELECT * FROM {carga}")
+    spark.sql(f"DROP TABLE {carga}")
+    _comentar(spark, tabela)
+    return total
+
+
+def gravar_consulta(spark, consulta: str, tabela: str) -> None:
+    """Substitui a tabela pelo resultado de um SELECT, com as colunas e os tipos do esquema."""
+    colunas = [c.strip().split(" ") for c in ESQUEMAS[tabela][0].split(",")]
+    selecao = ", ".join(f"CAST({nome} AS {tipo}) AS {nome}" for nome, tipo in colunas)
+    spark.sql(f"CREATE OR REPLACE TABLE {nome_completo(tabela)} AS SELECT {selecao} FROM ({consulta})")
+    _comentar(spark, tabela)
+
+
 def ler(spark, tabela: str) -> pd.DataFrame:
     return spark.table(nome_completo(tabela)).toPandas()
 

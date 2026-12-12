@@ -8,9 +8,13 @@ ETAPAS = [
     "01_setup",
     "10_bronze_bcb_sgs",
     "11_bronze_tesouro",
+    "12_bronze_cvm_cadastro",
+    "13_bronze_cvm_informe",
     "20_silver_bcb",
     "21_silver_tesouro",
+    "22_silver_fundos",
     "30_gold_benchmarks",
     "31_gold_tesouro",
+    "32_gold_fundos",
     "39_gold_regras_parametros",
 ]

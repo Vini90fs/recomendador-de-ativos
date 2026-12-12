@@ -23,6 +23,16 @@ resources:
           notebook_task:
             notebook_path: ../etl/11_bronze_tesouro.py
 
+        - task_key: bronze_cvm_cadastro
+          depends_on: [{task_key: setup}]
+          notebook_task:
+            notebook_path: ../etl/12_bronze_cvm_cadastro.py
+
+        - task_key: bronze_cvm_informe
+          depends_on: [{task_key: bronze_cvm_cadastro}]
+          notebook_task:
+            notebook_path: ../etl/13_bronze_cvm_informe.py
+
         - task_key: silver_bcb
           depends_on: [{task_key: bronze_bcb_sgs}]
           notebook_task:
@@ -33,6 +43,11 @@ resources:
           notebook_task:
             notebook_path: ../etl/21_silver_tesouro.py
 
+        - task_key: silver_fundos
+          depends_on: [{task_key: bronze_cvm_informe}]
+          notebook_task:
+            notebook_path: ../etl/22_silver_fundos.py
+
         - task_key: gold_benchmarks
           depends_on: [{task_key: silver_bcb}]
           notebook_task:
@@ -42,6 +57,11 @@ resources:
           depends_on: [{task_key: silver_tesouro}, {task_key: gold_benchmarks}]
           notebook_task:
             notebook_path: ../etl/31_gold_tesouro.py
+
+        - task_key: gold_fundos
+          depends_on: [{task_key: silver_fundos}, {task_key: gold_benchmarks}]
+          notebook_task:
+            notebook_path: ../etl/32_gold_fundos.py
 
         - task_key: gold_regras_parametros
           depends_on: [{task_key: setup}]

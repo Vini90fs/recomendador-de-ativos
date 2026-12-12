@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from etl.lib import dq
-from etl.lib.spark_io import gravar, registrar_dq
+from etl.lib.spark_io import gravar, gravar_consulta, gravar_lotes, registrar_dq
 
 
 class _Spark:
@@ -65,3 +65,42 @@ def test_gravar_sobrescreve_e_recusa_colunas_fora_do_esquema():
     assert spark.eventos[0] == ("overwrite", "arko.gold.parametros", [("a", "1", "int", None)])
     with pytest.raises(ValueError, match="diferem do esquema"):
         gravar(spark, df.drop(columns="tipo"), "gold.parametros")
+
+
+def _lote(n):
+    return pd.DataFrame({"termo": [f"T{n}"], "expansao": [""]})
+
+
+def _trocou(spark):
+    return any(e[0] == "sql" and e[1].startswith("CREATE OR REPLACE") for e in spark.eventos)
+
+
+def test_lotes_so_trocam_a_tabela_definitiva_no_fim():
+    spark, ordem = _Spark(), []
+    total = gravar_lotes(spark, (_lote(i) for i in range(3)), "gold.ref_termos_busca",
+                         conferir=lambda: ordem.append(_trocou(spark)))
+    assert total == 3 and ordem == [False]  # a conferência roda antes da troca
+    assert _comandos(spark) == ["DROP", "append", "append", "append", "CREATE", "DROP", "COMMENT"]
+    assert {e[1] for e in spark.eventos if e[0] == "append"} == {"arko.gold.ref_termos_busca__carga"}
+
+
+def test_lote_ou_conferencia_que_falha_nao_toca_na_tabela_definitiva():
+    def lotes():
+        yield _lote(1)
+        raise RuntimeError("fonte caiu")
+
+    def reprova():
+        raise dq.QualidadeReprovada("x")
+
+    for args, erro in (((lotes(),), RuntimeError), (([_lote(1)],), dq.QualidadeReprovada), (([],), ValueError)):
+        spark = _Spark()
+        with pytest.raises(erro):
+            gravar_lotes(spark, *args, "gold.ref_termos_busca", conferir=reprova)
+        assert not _trocou(spark)
+
+
+def test_gravar_consulta_usa_colunas_e_tipos_do_esquema():
+    spark = _Spark()
+    gravar_consulta(spark, "SELECT 1", "gold.ref_termos_busca")
+    assert spark.eventos[0][1] == ("CREATE OR REPLACE TABLE arko.gold.ref_termos_busca AS SELECT CAST(termo AS STRING) "
+                                   "AS termo, CAST(expansao AS STRING) AS expansao FROM (SELECT 1)")
