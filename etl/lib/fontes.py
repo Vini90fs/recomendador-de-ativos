@@ -18,17 +18,18 @@ PRAZO_TOTAL_S = 300
 
 
 class FonteIndisponivel(RuntimeError):
-    """Rede falhou, HTTP diferente de 200, resposta vazia ou página HTML no lugar do dado."""
+    """Rede falhou, HTTP diferente de 200, resposta vazia ou página de erro no lugar do dado."""
 
 
-def _e_html(conteudo: bytes) -> bool:
-    """Nenhuma fonte do projeto publica HTML: com status 200, é página de erro do servidor."""
-    return conteudo.removeprefix(b"\xef\xbb\xbf").lstrip()[:20].lower().startswith((b"<html", b"<!doctype html"))
+def _pagina_de_erro(conteudo: bytes) -> bool:
+    """Corpo que começa com "<" (HTML, XHTML ou XML), ignorando BOM e espaços. Nenhuma fonte do projeto
+    publica esses formatos: com status 200, é página de erro do servidor."""
+    return conteudo.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<")
 
 
 def baixar(url: str, params: dict | None = None) -> bytes:
     """GET que devolve o corpo (bytes). Tenta de novo, com espera crescente, em erro de rede, HTTP 5xx
-    ou HTML com status 200; para em TENTATIVAS ou PRAZO_TOTAL_S e levanta FonteIndisponivel."""
+    ou página de erro com status 200; para em TENTATIVAS ou PRAZO_TOTAL_S e levanta FonteIndisponivel."""
     ultimo_erro = ""
     inicio = time.monotonic()
     for tentativa in range(1, TENTATIVAS + 1):
@@ -41,9 +42,9 @@ def baixar(url: str, params: dict | None = None) -> bytes:
             if r.status_code == 200:
                 if not r.content.strip():
                     raise FonteIndisponivel(f"resposta vazia de {r.url}")
-                if not _e_html(r.content):
+                if not _pagina_de_erro(r.content):
                     return r.content
-                ultimo_erro = f"HTTP 200 com página HTML em {r.url}: {r.text[:300]}"
+                ultimo_erro = f"HTTP 200 com página de erro em {r.url}: {r.text[:300]}"
             else:
                 ultimo_erro = f"HTTP {r.status_code} em {r.url}: {r.text[:300]}"
                 if r.status_code < 500:

@@ -157,8 +157,9 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **`rentabilidade` de benchmark:** a janela termina no último dado da série. Para o IPCA, que é mensal, isso dá meses cheios (o último IPCA publicado), não a data exata do título.
 
 ### D20. Novas tentativas quando uma fonte oscila (12/12/2026, aprovada pelo usuário)
-- **Decisão:** `etl/lib/fontes.py` tenta até 5 vezes, com esperas de 10, 20, 40 e 80 segundos, em erro de rede, HTTP 5xx ou página HTML com status 200. Vale para todas as fontes que usam `baixar()`. HTTP 4xx e resposta vazia falham na hora.
+- **Decisão:** `etl/lib/fontes.py` tenta até 5 vezes, com esperas de 10, 20, 40 e 80 segundos, em erro de rede, HTTP 5xx ou página de erro com status 200 (corpo que começa com `<`, ignorando BOM e espaços; nem o JSON do SGS nem o CSV do Tesouro começam assim). Vale para todas as fontes que usam `baixar()`. HTTP 4xx e resposta vazia falham na hora.
 - **Motivo:** em 12/12/2026 o SGS do Banco Central oscilou entre 200, 502 e 503, e também respondeu página de erro em HTML com status 200. O Job falhou na etapa do SGS com as 2 tentativas e 10 segundos de espera que havia.
+- **Corrigido em 12/12/2026:** a primeira versão só reconhecia corpo iniciado por `<html` ou `<!DOCTYPE html>`. O SGS respondeu XHTML iniciado por `<?xml ...?>`, que passou pelo detector e foi recusado pelo `parse_sgs` sem usar as tentativas restantes (run 239975313871368).
 - **Limite:** cada chamada tem prazo total de 300 segundos, somando requisições e esperas. Depois dele, nenhuma tentativa nova começa, e o timeout da última encolhe para caber no prazo.
 - **Regra 7 mantida:** se todas as tentativas falharem, `baixar()` levanta `FonteIndisponivel`, o Job termina em erro e nada é gravado por aquela etapa. A repetição de tarefa do Job não mudou.
 - **Descartadas:** (a) usar o último dado gravado quando a fonte falha, porque esconderia dado velho; (b) trocar a fonte de CDI, Selic e IPCA, porque exigiria validar outra fonte a 3 dias do prazo.
