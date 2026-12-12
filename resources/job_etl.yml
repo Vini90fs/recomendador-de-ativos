@@ -8,6 +8,9 @@ resources:
       parameters:
         - name: data_inicio
           default: ${var.data_inicio}
+        # Meses de informe diário de fundos; vazio = padrão do ETL (38). Número menor só para teste.
+        - name: meses_informe
+          default: ""
       tasks:
         - task_key: setup
           notebook_task:
