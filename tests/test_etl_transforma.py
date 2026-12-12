@@ -1,4 +1,5 @@
 """Funções puras do ETL macro e Tesouro (etl/lib). Sem rede e sem Spark."""
+import io
 from datetime import date
 from pathlib import Path
 
@@ -96,6 +97,66 @@ def test_ref_tesouro_cobre_tipos_conhecidos(ref):
     assert set(ref["indexador"]) <= {"selic", "prefixado", "ipca", "igpm"}
     assert not ref.set_index("tipo_titulo").loc["Tesouro IPCA+", "paga_cupom"]
     assert ref["paga_cupom"][ref["tipo_titulo"].str.contains("Juros Semestrais")].all()
+
+
+def test_parse_tesouro_so_cabecalho_falha():
+    with pytest.raises(FormatoInesperado, match="sem linhas"):
+        parse_tesouro_csv(_csv_td([]))
+
+
+CAB_REF = "tipo_titulo,tipo,classe,emissor,emissor_segmento,isento_ir,indexador,paga_cupom,benchmark"
+LINHA_REF = "Tipo A,tipo_a,tesouro,Emissor,governo,false,ipca,false,ipca"
+
+
+def _ref(*linhas, cab=CAB_REF):
+    return ler_ref_tesouro(io.StringIO("\n".join([cab, *linhas]) + "\n"))
+
+
+def test_ref_tesouro_minimo_valido():
+    assert len(_ref(LINHA_REF)) == 1
+
+
+@pytest.mark.parametrize("linhas, cab, trecho", [
+    ([LINHA_REF], CAB_REF.replace("indexador", "outro"), "colunas"),
+    ([LINHA_REF, LINHA_REF], CAB_REF, "repetido"),
+    ([LINHA_REF.replace("false,ipca", "talvez,ipca", 1)], CAB_REF, "true/false"),
+    (["Tipo A,tipo_a,tesouro,Emissor,governo,false,,false,ipca"], CAB_REF, "indexador vazio"),
+    (["Tipo A,tipo_a,tesouro,Emissor,,false,ipca,false,ipca"], CAB_REF, "emissor_segmento vazio"),
+])
+def test_ref_tesouro_invalida_falha(linhas, cab, trecho):
+    with pytest.raises(FormatoInesperado, match=trecho):
+        _ref(*linhas, cab=cab)
+
+
+def test_benchmark_do_seed_sem_serie_falha(ref):
+    s = _silver_exemplo(ref)
+    ref_ruim = ref.assign(benchmark="nao_existe")
+    inicio = date(2016, 1, 1)
+    titulos, hist = gold_tesouro_titulos(s, ref_ruim, inicio), gold_tesouro_historico(s, ref_ruim, inicio)
+    bms = gold_benchmarks(pd.DataFrame({"indicador": ["ipca"], "periodicidade": ["mensal"],
+                                        "data": [date(2026, 11, 1)], "valor": [0.01]}), inicio)
+    with pytest.raises(FormatoInesperado, match="nao_existe"):
+        gold_tesouro_rentabilidade(hist, titulos, bms)
+
+
+@pytest.mark.parametrize("taxa, pu_compra, esperado", [
+    ("0,00", "100,00", True),   # pós-fixado sem ágio: à venda
+    ("-0,01", "100,00", True),
+    ("0,00", "0,00", False),
+    ("6,00", "0,00", False),
+])
+def test_em_oferta_depende_do_pu_de_compra(ref, taxa, pu_compra, esperado):
+    linha = f"Tesouro Selic;01/03/2029;10/12/2026;{taxa};0,05;{pu_compra};99,00;99,00"
+    t = gold_tesouro_titulos(silver_tesouro(parse_tesouro_csv(_csv_td([linha])), ref), ref, date(2016, 1, 1))
+    assert bool(t.loc[0, "em_oferta"]) is esperado
+
+
+@pytest.mark.parametrize("indexador, ativo, checagem", [
+    ("", True, "indexador_ausente"), (None, True, "indexador_ausente"), ("ipca", False, "titulos_ativos"),
+])
+def test_checar_titulos_falha(indexador, ativo, checagem):
+    t = pd.DataFrame({"titulo": ["A"], "indexador": [indexador], "ativo": [ativo]})
+    assert [x["checagem"] for x in dq.falhas(dq.checar_tesouro_titulos(t))] == [checagem]
 
 
 def test_silver_tesouro_tipo_desconhecido_falha(ref):

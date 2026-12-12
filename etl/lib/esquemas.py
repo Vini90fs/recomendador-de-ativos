@@ -21,7 +21,7 @@ ESQUEMAS = {
     "silver.tesouro_precos_taxas": (
         "tipo_titulo STRING, vencimento DATE, data_base DATE, taxa_compra DOUBLE, taxa_venda DOUBLE, "
         "pu_compra DOUBLE, pu_venda DOUBLE, pu_base DOUBLE",
-        "Preços e taxas do Tesouro Direto, taxas como fração. taxa_compra = 0 indica título fora de oferta. "
+        "Preços e taxas do Tesouro Direto, taxas como fração. pu_compra = 0 indica título fora de oferta. "
         "Chave: tipo_titulo, vencimento, data_base."),
     # ---------------- gold: pronto para o app
     "gold.benchmarks": (

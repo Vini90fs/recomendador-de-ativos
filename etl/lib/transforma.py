@@ -139,6 +139,9 @@ def ler_ref_tesouro(caminho_ou_buffer) -> pd.DataFrame:
         if not ref[col].isin(["true", "false"]).all():
             raise FormatoInesperado(f"{col} deve ser true/false em ref_tesouro_tipos")
         ref[col] = ref[col] == "true"
+    for col in esperadas:  # benchmark é o único opcional (indexador sem série carregada)
+        if col != "benchmark" and (ref[col].astype(str).str.strip() == "").any():
+            raise FormatoInesperado(f"{col} vazio em ref_tesouro_tipos")
     ref["benchmark"] = ref["benchmark"].replace("", None)
     return ref
 
@@ -188,7 +191,8 @@ def gold_tesouro_historico(silver: pd.DataFrame, ref: pd.DataFrame, data_inicio:
 
 def gold_tesouro_titulos(silver: pd.DataFrame, ref: pd.DataFrame, data_inicio: date) -> pd.DataFrame:
     """Uma linha por título negociado desde data_inicio, com a cotação mais recente.
-    `ativo` = o título aparece na data_base mais recente do arquivo inteiro."""
+    `ativo` = o título aparece na data_base mais recente do arquivo inteiro.
+    `em_oferta` = ativo e com PU de compra (taxa 0 é legítima no pós-fixado: não indica fora de oferta)."""
     ultima_base = silver["data_base"].max()
     base = _desde(silver, data_inicio)
     ult = base.sort_values("data_base").groupby(["tipo_titulo", "vencimento"], as_index=False).tail(1)
@@ -196,7 +200,7 @@ def gold_tesouro_titulos(silver: pd.DataFrame, ref: pd.DataFrame, data_inicio: d
     df["vencimento_ano"] = [v.year for v in df["vencimento"]]
     df["data_ref"] = df["data_base"]
     df["ativo"] = df["data_base"] == ultima_base
-    df["em_oferta"] = df["ativo"] & (df["taxa_compra"] != 0) & (df["pu_compra"] > 0)
+    df["em_oferta"] = df["ativo"] & (df["pu_compra"] > 0)
     cols = ["titulo", "tipo_titulo", "tipo", "classe", "emissor", "emissor_segmento", "isento_ir",
             "indexador", "vencimento", "vencimento_ano", "data_ref", "taxa_compra", "taxa_venda",
             "pu_compra", "pu_venda", "pu_base", "ativo", "em_oferta", "paga_cupom", "benchmark"]
@@ -271,9 +275,13 @@ def gold_tesouro_rentabilidade(historico: pd.DataFrame, titulos: pd.DataFrame,
     linhas = []
     hist = {k: g.sort_values("data_base") for k, g in historico.groupby("titulo")}
     bms = {k: g.sort_values("data") for k, g in benchmarks.groupby("benchmark")}
-    for t in titulos[titulos["ativo"]].itertuples():
+    ativos = titulos[titulos["ativo"]]
+    sem_serie = sorted(set(ativos["benchmark"].dropna()) - set(bms))
+    if sem_serie:
+        raise FormatoInesperado(f"benchmark de ref_tesouro_tipos sem série em gold.benchmarks: {sem_serie}")
+    for t in ativos.itertuples():
         h = hist.get(t.titulo)
-        bm = bms.get(t.benchmark) if t.benchmark else None
+        bm = bms[t.benchmark] if pd.notna(t.benchmark) else None
         for meses in JANELAS_MESES:
             linha = {"titulo": t.titulo, "tipo_titulo": t.tipo_titulo, "vencimento": t.vencimento,
                      "janela_meses": meses, "data_ref": t.data_ref, "data_inicio": None,

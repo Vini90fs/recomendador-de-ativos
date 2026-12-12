@@ -137,7 +137,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
   - taxa do Tesouro negativa.
   - PU base ≤ 0 na silver. *Ajuste na implementação:* o CSV do Tesouro tem 29 linhas com PU base = 0, todas de 2010, anteriores a `data_inicio`. A silver guarda o arquivo inteiro e registra AVISO; a gold, que começa em `data_inicio`, exige PU > 0 (FALHA);
   - série sem dado novo há mais de 10 dias (diária) ou 75 dias (IPCA).
-- **Não é erro:** `taxa_compra = 0` e `pu_compra = 0` no Tesouro, que significam título fora de oferta (`em_oferta = false`).
+- **Não é erro:** `pu_compra = 0` no Tesouro, que significa título fora de oferta (`em_oferta = false`). `taxa_compra = 0` com `pu_compra > 0` é título à venda: acontece no Tesouro Selic, cuja taxa é o ágio sobre a Selic. *(Corrigido em 12/12/2026: antes, taxa zero também contava como fora de oferta.)*
 - **Limites das checagens** (dias sem dado, atraso) ficam em `etl/lib/dq.py`. São configuração do ETL, não regra da filosofia, por isso não vão para `gold.parametros`.
 
 ### D19. Referência dos tipos de título do Tesouro (`etl/seeds/ref_tesouro_tipos.csv`)

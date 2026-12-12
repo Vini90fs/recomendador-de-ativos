@@ -132,7 +132,7 @@ def checar_tesouro_historico(df: pd.DataFrame, tabela: str = "gold.tesouro_histo
 
 def checar_tesouro_titulos(df: pd.DataFrame, tabela: str = "gold.tesouro_titulos") -> list[dict]:
     out = [contagem(tabela, df), duplicidade(tabela, df, ["titulo"], FALHA)]
-    sem_idx = int(df["indexador"].isna().sum())
+    sem_idx = int((df["indexador"].isna() | (df["indexador"].astype(str).str.strip() == "")).sum())
     out.append(linha(tabela, "indexador_ausente", FALHA if sem_idx else OK, f"{sem_idx} títulos", sem_idx))
     ativos = int(df["ativo"].sum())
     out.append(linha(tabela, "titulos_ativos", OK if ativos else FALHA, f"{ativos} títulos na última data_base", ativos))
