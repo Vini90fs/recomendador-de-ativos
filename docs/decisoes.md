@@ -199,10 +199,15 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Público qualificado:** `R44_PUBLICO_RESTRITO` gera a condição "exige perfil qualificado". Só vale para fundo de renda fixa: num fundo de ações, sem outra regra, a condição sozinha viraria uma recomendação que a filosofia não dá.
 
 ### D25. Cota: repetição, zero e salto
-- **Repetição na migração da RCVM 175:** em 2024 e 2025, 1.711 pares fundo e dia aparecem duas vezes, como fundo e como classe, às vezes com cota diferente. Fica a classe. Repetição dentro do mesmo tipo dá FALHA.
+- **Repetição na migração da RCVM 175:** entre 01/10/2024 e 22/12/2025, 11.328 pares de fundo e dia (2.706 fundos) aparecem duas vezes no informe, como `FI` e como `CLASSES - FIF`. A cota é igual em 10.993 pares e diferente em 335 (222 fundos). Em 9.617 pares tudo é igual; nos outros 1.711 muda a cota, o patrimônio ou o número de cotistas.
+- **Decisão:** fica a linha `CLASSES - FIF` (`PREFIXO_TIPO_PREFERIDO` em `etl/lib/fundos.py`). Repetição dentro do mesmo tipo dá FALHA.
+- **Motivo:** a classe é o registro que continua depois da migração. Nos 335 pares com cota diferente, a próxima cota sem repetição vem da classe em 320, e a cota da classe está mais perto dela em 217 (a do `FI`, em 118). Em 4 pares a cota do `FI` veio zerada; a da classe, em nenhum.
+- **Efeito da escolha:** pequeno. A diferença mediana entre as duas cotas é de 0,15%, e passa de 1% em 48 pares. Contra a cota anterior, que quase sempre é do `FI`, a do `FI` está mais perto (212 a 123): a troca de série pode deixar um degrau desse tamanho no dia da migração.
 - **Cota zerada ou negativa:** AVISO na silver (cerca de 1.000 linhas) e fora da gold.
-- **Salto acima de 50% em um dia:** rentabilidade nula com `motivo_nulo = salto_de_cota`. O plano previa 30%, e o ensaio com dados reais mostrou que seria errado: em 26/10/2026 o Ibovespa caiu 13,9%, e mais de cem fundos caíram de verdade mais de 30%.
-- **Limite conhecido:** desdobramento ou amortização abaixo de 50% não é detectado.
+- **Salto acima de 50% entre duas cotas seguidas:** rentabilidade nula com `motivo_nulo = salto_de_cota` nas janelas que contêm o salto. O histórico e o gráfico não mudam.
+- **Por que 50%, e não os 30% do plano:** em 26/10/2026 o Ibovespa caiu 13,9%, e a mediana dos fundos de ações da base caiu 16,6% (a de todos os fundos, 1,8%). Nesse dia 166 fundos caíram mais de 30%: era mercado, não erro de cota. A série do Ibovespa ainda não está na base (Fase 4); as outras contas saem do informe da CVM.
+- **Onde fica:** constante `MAX_SALTO_COTA` em `etl/lib/dq.py`, junto dos outros limites de qualidade (D18). Não vai para `gold.parametros` porque não é critério da filosofia: diz se a cota é confiável, não se o fundo é bom.
+- **Limites conhecidos:** desdobramento ou amortização abaixo de 50% não é detectado. No sentido contrário, 9 fundos (7 de ações e 2 multimercados) caíram mais de 50% em 26/10/2026, provavelmente por perda real, já que a cota não voltou ao nível anterior; ficam sem rentabilidade nas janelas que incluem o dia. Nos 38 meses há 75 saltos, em 47 fundos.
 - **Idade do fundo:** menor data entre a constituição do fundo, a da classe e a primeira cota. A data da classe sozinha foi reiniciada pela RCVM 175.
 
 ### D26. % do CDI entre as mesmas datas

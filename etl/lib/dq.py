@@ -17,8 +17,10 @@ MAX_DIAS_ATRASO_DIARIO = 10
 MAX_DIAS_SEM_DADO_MENSAL = 31
 # IPCA é publicado por volta do dia 10 do mês seguinte: o último mês pode ter até ~75 dias.
 MAX_DIAS_ATRASO_MENSAL = 75
-# Fundo: variação da cota em um dia acima disto indica desdobramento, amortização ou erro, não rendimento.
-# 30% seria pouco: em 26/10/2026 a bolsa caiu 14% e vários fundos de ações caíram de verdade mais de 30%.
+# Fundo: variação acima disto entre duas cotas seguidas é tratada como desdobramento, amortização ou erro, e
+# a rentabilidade da janela fica nula. Limite de qualidade de dado, não regra da filosofia (decisoes.md D25).
+# 30% seria pouco: em 26/10/2026 o Ibovespa caiu 13,9%, a mediana dos fundos de ações caiu 16,6% e 166 fundos
+# caíram mais de 30%. Com 50%, 9 fundos daquele dia ainda ficam sem rentabilidade.
 MAX_SALTO_COTA = 0.50
 
 

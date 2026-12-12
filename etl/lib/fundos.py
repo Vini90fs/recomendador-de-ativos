@@ -45,6 +45,9 @@ COLUNAS_EXTRATO = ["CNPJ_FUNDO_CLASSE", "DT_COMPTC", "QT_DIA_CONVERSAO_COTA", "Q
                    "QT_DIA_PAGTO_RESGATE", "TP_DIA_PAGTO_RESGATE"]
 # O informe antigo identifica o fundo; depois da RCVM 175, a classe (e a subclasse).
 INFORME_ANTIGO = {"TP_FUNDO": "TP_FUNDO_CLASSE", "CNPJ_FUNDO": "CNPJ_FUNDO_CLASSE"}
+# Começo de TP_FUNDO_CLASSE (normalizado) no registro por classe, "CLASSES - FIF"; o registro antigo é "FI".
+# Quando os dois vêm no mesmo dia, fica o da classe (decisoes.md D25).
+PREFIXO_TIPO_PREFERIDO = "CLASSE"
 COLUNAS_INFORME = ["TP_FUNDO_CLASSE", "CNPJ_FUNDO_CLASSE", "ID_SUBCLASSE", "DT_COMPTC", "VL_QUOTA", "VL_PATRIM_LIQ", "NR_COTST"]
 
 
@@ -277,7 +280,7 @@ def silver_informe(bronze_mes: pd.DataFrame) -> pd.DataFrame:
         "cota": _num(bronze_mes["vl_quota"]), "patrimonio": _num(bronze_mes["vl_patrim_liq"]),
         "cotistas": _num(bronze_mes["nr_cotst"]),
     })
-    df["classe"] = bronze_mes["tp_fundo_classe"].map(normalizar).str.startswith("CLASSE")
+    df["classe"] = bronze_mes["tp_fundo_classe"].map(normalizar).str.startswith(PREFIXO_TIPO_PREFERIDO)
     df = df.drop_duplicates()
     migrou = df.groupby(["fundo_id", "data"])["classe"].transform("any")
     df = df[df["classe"] | ~migrou].drop(columns="classe")
