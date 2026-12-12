@@ -271,13 +271,17 @@ def silver_informe(bronze_mes: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- gold
 
-def _ate(datas: np.ndarray, alvo: date) -> int:
-    """Posição do último ponto com data <= alvo em `datas` ordenado; -1 se não há."""
-    return int(np.searchsorted(datas, np.datetime64(alvo, "D"), side="right")) - 1
+def _dias(datas) -> np.ndarray:
+    """Datas -> dias desde 1970 (int64)."""
+    return np.array(list(datas), dtype="datetime64[D]").astype("int64")
 
 
-def _dias(datas: pd.Series) -> np.ndarray:
-    return np.array(list(datas), dtype="datetime64[D]")
+def _datas(dias: np.ndarray) -> np.ndarray:
+    return dias.astype("datetime64[D]").astype(object)
+
+
+# Chave única de (fundo, dia) num só inteiro: posição do fundo * _BASE_DIA + dia.
+_BASE_DIA = 1_000_000
 
 
 def rentabilidade_fundos(fundo_ids: list[str], cotas: pd.DataFrame, cdi: pd.DataFrame,
@@ -285,41 +289,64 @@ def rentabilidade_fundos(fundo_ids: list[str], cotas: pd.DataFrame, cdi: pd.Data
     """12/24/36 meses por fundo, com o CDI exatamente entre as mesmas datas (decisoes.md D26).
 
     cotas: [fundo_id, data, cota] com cota > 0; cdi: [data, indice_acumulado]; data_max: última data do informe.
-    Rentabilidade nula sempre vem com motivo_nulo. Mesma definição de transforma.rentabilidade, mas com busca
-    binária em vetores: são milhares de fundos, e comparar datas como objetos levava 150 ms por fundo no Job."""
-    cdi = cdi.sort_values("data")
-    d_cdi, v_cdi = _dias(cdi["data"]), cdi["indice_acumulado"].to_numpy(dtype="float64")
-    fim_cdi = d_cdi[-1].item()
+    Rentabilidade nula sempre vem com motivo_nulo. Mesma definição de transforma.rentabilidade, mas todos os
+    fundos de uma vez em vetores: no Job, um laço por fundo custava de 40 a 150 ms cada (são mais de 9 mil)."""
+    n = len(fundo_ids)
+    pos = pd.Index(fundo_ids).get_indexer(cotas["fundo_id"])
+    usa = pos >= 0
+    chave = pos[usa].astype("int64") * _BASE_DIA + _dias(cotas["data"])[usa]
+    ordem = np.argsort(chave, kind="stable")
+    chave, v = chave[ordem], cotas["cota"].to_numpy(dtype="float64")[usa][ordem]
+    dono, dia = chave // _BASE_DIA, chave % _BASE_DIA
+    # Saltos acumulados: quantos há entre duas posições da mesma série = diferença dos acumulados.
+    salto = np.zeros(len(v), dtype="int64")
+    salto[1:] = (np.abs(v[1:] / v[:-1] - 1) > dq.MAX_SALTO_COTA) & (dono[1:] == dono[:-1])
+    saltos = np.cumsum(salto)
+
+    ordem_cdi = np.argsort(_dias(cdi["data"]), kind="stable")
+    d_cdi = _dias(cdi["data"])[ordem_cdi]
+    v_cdi = cdi["indice_acumulado"].to_numpy(dtype="float64")[ordem_cdi]
+    maximo = int(_dias([data_max])[0])
     tol = TOLERANCIA_INICIO_DIAS["diaria"]
-    series = {k: (_dias(g["data"]), g["cota"].to_numpy(dtype="float64"))
-              for k, g in cotas.sort_values(["fundo_id", "data"]).groupby("fundo_id")}
-    linhas = []
-    for fid in fundo_ids:
-        d, v = series.get(fid, (d_cdi[:0], v_cdi[:0]))
-        # Fundo e CDI terminam no mesmo dia: um dia a mais de CDI já muda o veredito perto do piso.
-        f = _ate(d, fim_cdi)
-        fim = d[f].item() if f >= 0 else min(fim_cdi, data_max)
-        for meses in JANELAS_MESES:
-            alvo = _inicio_alvo(fim, meses)
-            rent, motivo, inicio = None, None, alvo
-            if f < 0:
-                motivo = "sem_cotas"
-            elif (data_max - d[-1].item()).days > dq.MAX_DIAS_ATRASO_DIARIO:
-                motivo = "cota_desatualizada"
-            elif (i := _ate(d, alvo)) < 0:
-                motivo = "historico_insuficiente"
-            elif (alvo - d[i].item()).days > tol:
-                motivo = "buraco_no_inicio_da_janela"
-            elif np.abs(v[i + 1:f + 1] / v[i:f] - 1).max(initial=0) > dq.MAX_SALTO_COTA:
-                motivo = "salto_de_cota"
-            else:
-                rent, inicio = float(v[f] / v[i] - 1), d[i].item()
-            a, b = _ate(d_cdi, inicio), _ate(d_cdi, fim)
-            bm = float(v_cdi[b] / v_cdi[a] - 1) if a >= 0 and b >= 0 else None
-            linhas.append({"fundo_id": fid, "janela_meses": meses, "data_ref": fim, "data_inicio": inicio,
-                           "rentabilidade": rent, "benchmark": "cdi", "rentabilidade_benchmark": bm,
-                           "pct_benchmark": rent / bm if rent is not None and bm else None, "motivo_nulo": motivo})
-    return pd.DataFrame(linhas)
+    fundos = np.arange(n, dtype="int64")
+
+    def ate(dias) -> tuple[np.ndarray, np.ndarray]:
+        """Posição do último ponto de cada fundo com dia <= dias, e se ele existe (senão, posição 0)."""
+        k = np.searchsorted(chave, fundos * _BASE_DIA + dias, side="right") - 1
+        existe = k >= 0
+        existe[existe] = dono[k[existe]] == fundos[existe]
+        return np.where(existe, k, 0), existe
+
+    def cdi_em(dias: np.ndarray) -> np.ndarray:
+        k = np.searchsorted(d_cdi, dias, side="right") - 1
+        return np.where(k >= 0, v_cdi[np.maximum(k, 0)], np.nan)
+
+    if not len(chave):  # nenhum fundo com cota: um ponto que não é de ninguém evita índice vazio
+        chave, dono, dia, v, saltos = (np.array([x]) for x in (-1, -1, 0, 1.0, 0))
+    # Fundo e CDI terminam no mesmo dia: um dia a mais de CDI já muda o veredito perto do piso.
+    f, tem_cota = ate(d_cdi[-1])
+    ultima, _ = ate(_BASE_DIA - 1)
+    fim = np.where(tem_cota, dia[f], min(int(d_cdi[-1]), maximo))
+    parado = maximo - dia[ultima] > dq.MAX_DIAS_ATRASO_DIARIO
+
+    partes = []
+    for meses in JANELAS_MESES:
+        unicos, inverso = np.unique(fim, return_inverse=True)
+        alvo = _dias([_inicio_alvo(d, meses) for d in _datas(unicos)])[inverso]
+        i, cobre = ate(alvo)
+        motivo = np.select(
+            [~tem_cota, parado, ~cobre, alvo - dia[i] > tol, saltos[f] - saltos[i] > 0],
+            ["sem_cotas", "cota_desatualizada", "historico_insuficiente", "buraco_no_inicio_da_janela", "salto_de_cota"],
+            default="").astype(object)
+        ok = motivo == ""
+        inicio = np.where(ok, dia[i], alvo)
+        rent = np.where(ok, v[f] / v[i] - 1, np.nan)
+        bm = cdi_em(fim) / cdi_em(inicio) - 1
+        partes.append(pd.DataFrame({
+            "fundo_id": fundo_ids, "janela_meses": meses, "data_ref": _datas(fim), "data_inicio": _datas(inicio),
+            "rentabilidade": rent, "benchmark": "cdi", "rentabilidade_benchmark": bm,
+            "pct_benchmark": rent / np.where(bm == 0, np.nan, bm), "motivo_nulo": np.where(ok, None, motivo)}))
+    return pd.concat(partes, ignore_index=True).sort_values(["fundo_id", "janela_meses"], ignore_index=True)
 
 
 COLUNAS_GOLD_FUNDOS = [
