@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from .ir import aliquota_ir, equivalente_bruto
 
-CAMPOS_DERIVADOS = ("anos_ate_vencimento", "aliquota_ir", "aliquota_ir_suposta",
+CAMPOS_DERIVADOS = ("anos_ate_vencimento", "anos_alem_do_objetivo", "aliquota_ir", "aliquota_ir_suposta",
                     "percentual_cdi_bruto_equiv")
 
 
@@ -14,6 +14,8 @@ def derivar(caracteristicas: dict, parametros: dict, ano_referencia: int) -> dic
     """Devolve uma cópia das características com os campos derivados preenchidos.
 
     - anos_ate_vencimento = vencimento_ano - ano_referencia.
+    - anos_alem_do_objetivo = anos_ate_vencimento - prazo_objetivo_anos (positivo: vence depois
+      do objetivo). Só existe quando os dois são conhecidos.
     - aliquota_ir: faixa da tabela regressiva para o prazo (anos x dias_por_ano).
     - percentual_cdi_bruto_equiv: só para isentos com percentual_cdi. Sem vencimento,
       usa aliquota_ir_padrao_sem_vencimento e marca aliquota_ir_suposta = True.
@@ -25,6 +27,8 @@ def derivar(caracteristicas: dict, parametros: dict, ano_referencia: int) -> dic
     venc = c.get("vencimento_ano")
     if venc is not None:
         c["anos_ate_vencimento"] = int(venc) - int(ano_referencia)
+        if c.get("prazo_objetivo_anos") is not None:
+            c["anos_alem_do_objetivo"] = c["anos_ate_vencimento"] - c["prazo_objetivo_anos"]
 
     tabela = parametros.get("tabela_ir_regressiva")
     if not tabela:

@@ -54,7 +54,7 @@ README.md
 
 **Entradas opcionais do usuário** (a Fase 6 pede na tela; ausentes = `None`, e as regras que dependem delas não disparam): `prazo_objetivo_anos` (0 = reserva de emergência), `perfil_investidor` (ex.: `iniciante`).
 
-**Campos derivados** (calculados pelo motor em `src/engine/derivados.py` antes das regras; o motor recebe `ano_referencia` como argumento e nunca lê o relógio): `anos_ate_vencimento`, `aliquota_ir` (tabela regressiva), `aliquota_ir_suposta` (bool), `percentual_cdi_bruto_equiv` (só isentos).
+**Campos derivados** (calculados pelo motor em `src/engine/derivados.py` antes das regras; o motor recebe `ano_referencia` como argumento e nunca lê o relógio): `anos_ate_vencimento`, `anos_alem_do_objetivo` (`anos_ate_vencimento` − `prazo_objetivo_anos`), `aliquota_ir` (tabela regressiva), `aliquota_ir_suposta` (bool), `percentual_cdi_bruto_equiv` (só isentos).
 
 **Convenções de valor:** texto em minúsculas sem acento (`renda_fixa_bancaria`, `tesouro`, `credito_privado`, `fundo`, `fii`, `acao`; `cdb`, `lci`; `cdi`, `ipca`, `prefixado`, `selic`); a comparação ignora caixa. Percentuais e taxas como fração (`percentual_cdi = 1.10` para 110% do CDI; `rentab_vs_cdi_12m = 0.98`). `liquidez_dias = 0` é D+0 / liquidez diária. `emissor_segmento`: segmento prudencial do BCB (`S1`..`S5`) para bancos, `governo` para Tesouro, `gigante` para empresa gigante.
 

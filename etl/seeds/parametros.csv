@@ -41,3 +41,8 @@ classes_fic_aceitas,"[""renda_fixa"", ""di""]",json,Classes em que um FIC é ace
 publicos_alvo_restritos,"[""qualificado"", ""profissional""]",json,Públicos-alvo de fundo que exigem perfil específico do investidor (4.4)
 padrao_nome_fundo_di,^(?=.*\bDI\b)(?=.*\bREF(ERENCIAD[OA])?\b),str,"Expressão regular sobre a denominação normalizada (maiúsculas, sem acento) que marca fundo de renda fixa como DI; a CVM não tem campo para isso. Usado pelo ETL de fundos"
 padrao_nome_fundo_di_exclusao,\bCRED(ITO)? PRIV(ADO)?\b,str,Expressão regular que impede a classificação como DI mesmo com o padrão acima (crédito privado). Usado pelo ETL de fundos
+piso_cdi_rf_bancaria,0.90,float,"CDB/LCI/LCA pós-fixado abaixo deste múltiplo do CDI recebe condição; isento entra pelo equivalente bruto. Corte definido pelo projeto, não pelo enunciado (decisoes.md D34)"
+tolerancia_vencimento_objetivo_anos,0,int,Quantos anos o vencimento pode passar do prazo do objetivo sem reprovar o título (4.3)
+classes_fundo_renda_variavel,"[""acoes""]",json,Classes de fundo tratadas como renda variável nos bloqueios da 4.1
+tipos_fii_fundo_de_fundos,"[""fundo_de_fundos""]",json,Tipos de FII tratados como fundo de fundos (4.4 por analogia). Lista vazia desliga a regra
+tipos_fii_sem_predominancia,"[""hibrido""]",json,"Tipos de FII em que nenhum ativo predomina: recebem condição, como o tipo ausente (4.5)"
