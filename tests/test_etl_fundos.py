@@ -294,10 +294,11 @@ def test_gold_tem_o_esquema_e_as_caracteristicas_do_motor(parametros):
     resumo = pd.DataFrame([{"fundo_id": "A", "primeira_data": date(2023, 11, 1), "data_ref": FIM, "cota": 1.0,
                             "patrimonio": 1.0, "cotistas": 2.0}])
     rent = _rentab(_serie(1200, 0.0004)).reset_index()
-    g = F.gold_fundos(s, resumo, rent, FIM)
+    emissores = pd.DataFrame({"cnpj_raiz": ["00000000"], "emissor_segmento": ["S1"]})
+    g = F.gold_fundos(s, resumo, rent, FIM, emissores)
     assert (g.loc[0, "classe"], g.loc[0, "historico_anos"]) == ("fundo", 16.6)
     assert g.loc[0, "rentab_vs_cdi_12m"] == pytest.approx(1.0)
-    assert g.loc[0, "emissor_segmento"] is None
+    assert (g.loc[0, "emissor_segmento"], g.loc[0, "gestor_segmento"]) == ("S1", "S1")
     assert dq.falhas(dq.checar_fundos_gold(g, rent)) == []
 
 

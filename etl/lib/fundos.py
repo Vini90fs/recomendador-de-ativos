@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from etl.lib import dq
+from etl.lib.emissores import segmento_por_cnpj
 from etl.lib.transforma import JANELAS_MESES, TOLERANCIA_INICIO_DIAS, FormatoInesperado, _inicio_alvo
 from src.texto import normalizar, termos
 
@@ -371,19 +372,24 @@ COLUNAS_GOLD_FUNDOS = [
     "fundo_id", "cnpj", "id_subclasse", "nome", "nome_busca", "classe", "classe_fundo", "classe_fundo_origem",
     "classe_cvm", "classe_anbima", "eh_fic", "publico_alvo", "condominio", "liquidez_dias", "liquidez_tipo_dia",
     "data_extrato", "data_constituicao", "historico_anos", "rentab_vs_cdi_12m", "emissor_segmento",
-    "cnpj_administrador", "administrador", "cnpj_gestor", "gestor", "indicador_desempenho", "data_ref", "cota",
+    "cnpj_administrador", "administrador", "cnpj_gestor", "gestor", "gestor_segmento",
+    "indicador_desempenho", "data_ref", "cota",
     "patrimonio", "cotistas"]
 
 
-def gold_fundos(silver: pd.DataFrame, resumo: pd.DataFrame, rentab: pd.DataFrame, data_max: date) -> pd.DataFrame:
+def gold_fundos(silver: pd.DataFrame, resumo: pd.DataFrame, rentab: pd.DataFrame, data_max: date,
+                emissores: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por fundo com as características do motor. resumo: [fundo_id, primeira_data, data_ref, cota,
-    patrimonio, cotistas], da última cota válida. emissor_segmento fica nulo até a Fase 4 (D27)."""
+    patrimonio, cotistas], da última cota válida. emissores: silver.emissores. emissor_segmento é o do
+    administrador e gestor_segmento, o do gestor (decisoes.md D27)."""
     g = silver.merge(resumo, on="fundo_id", how="left", validate="one_to_one")
     doze = rentab[rentab["janela_meses"] == 12].set_index("fundo_id")["pct_benchmark"]
     g["historico_anos"] = [None if d is None else float(np.floor((data_max - d).days / 365.25 * 10) / 10)
                            for d in _menor_data(g["data_constituicao"], g["primeira_data"])]
     g["rentab_vs_cdi_12m"] = g["fundo_id"].map(doze)
-    g["classe"], g["emissor_segmento"] = "fundo", None
+    g["classe"] = "fundo"
+    g["emissor_segmento"] = segmento_por_cnpj(g["cnpj_administrador"], emissores)
+    g["gestor_segmento"] = segmento_por_cnpj(g["cnpj_gestor"], emissores)
     return g[COLUNAS_GOLD_FUNDOS]
 
 

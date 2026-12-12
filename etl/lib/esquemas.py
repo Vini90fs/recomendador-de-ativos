@@ -39,6 +39,10 @@ ESQUEMAS = {
         "mes STRING, tp_fundo_classe STRING, cnpj_fundo_classe STRING, id_subclasse STRING, dt_comptc STRING, vl_quota STRING, "
         "vl_patrim_liq STRING, nr_cotst STRING, fonte_url STRING, ingerido_em TIMESTAMP",
         "Informe diário de fundos (CVM), últimos meses, só fundos do universo (decisoes.md D21), valores como vieram."),
+    "bronze.bcb_instituicoes": (
+        "cnpj_raiz STRING, ano_mes STRING, nome STRING, tipo_instituicao STRING, segmento STRING, "
+        "cod_conglomerado STRING, situacao STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "IfDataCadastro (API Olinda do BCB), trimestre mais recente publicado: colunas usadas, valores como vieram."),
     # ---------------- silver: tipado, deduplicado
     "silver.indicadores": (
         "indicador STRING, periodicidade STRING, data DATE, valor DOUBLE",
@@ -59,6 +63,10 @@ ESQUEMAS = {
     "silver.fundos_informe": (
         "fundo_id STRING, data DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
         "Cota, patrimônio e cotistas por dia. Pode ter cota zerada (fica fora da gold). Chave: fundo_id, data."),
+    "silver.emissores": (
+        "cnpj_raiz STRING, nome STRING, nome_busca STRING, emissor_segmento STRING, tipo_instituicao STRING, "
+        "cod_conglomerado STRING, ano_mes STRING",
+        "Instituições ativas no BCB com o segmento prudencial (S1 a S5; nulo quando o BCB não informa). Chave: cnpj_raiz."),
     # ---------------- gold: pronto para o app
     "gold.benchmarks": (
         "benchmark STRING, periodicidade STRING, data DATE, variacao DOUBLE, indice_acumulado DOUBLE",
@@ -89,8 +97,8 @@ ESQUEMAS = {
         "BOOLEAN, publico_alvo STRING, condominio STRING, liquidez_dias INT, liquidez_tipo_dia STRING, "
         "data_extrato DATE, data_constituicao DATE, historico_anos DOUBLE, rentab_vs_cdi_12m DOUBLE, "
         "emissor_segmento STRING, cnpj_administrador STRING, administrador STRING, cnpj_gestor STRING, gestor "
-        "STRING, indicador_desempenho STRING, data_ref DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
-        "Um fundo por linha, com as características do motor e a última cota. liquidez_dias vale na data_extrato. emissor_segmento é nulo até a Fase 4 (D27). Chave: fundo_id."),
+        "STRING, gestor_segmento STRING, indicador_desempenho STRING, data_ref DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
+        "Um fundo por linha, com as características do motor e a última cota. liquidez_dias vale na data_extrato. emissor_segmento é o do administrador no BCB (D27); gestor_segmento, o do gestor. Chave: fundo_id."),
     "gold.fundos_historico": (
         "fundo_id STRING, data DATE, cota DOUBLE, patrimonio DOUBLE, cotistas DOUBLE",
         "Histórico diário de cota (sempre > 0), patrimônio e cotistas. Chave: fundo_id, data."),
@@ -98,6 +106,11 @@ ESQUEMAS = {
         "fundo_id STRING, janela_meses INT, data_ref DATE, data_inicio DATE, rentabilidade DOUBLE, benchmark "
         "STRING, rentabilidade_benchmark DOUBLE, pct_benchmark DOUBLE, motivo_nulo STRING",
         "Rentabilidade em 12/24/36 meses e % do CDI entre as mesmas datas (D26). Null com motivo_nulo = sem_cotas, cota_desatualizada, historico_insuficiente, buraco_no_inicio_da_janela ou salto_de_cota."),
+    "gold.ref_emissores": (
+        "cnpj_raiz STRING, nome STRING, nome_busca STRING, aliases STRING, emissor_segmento STRING, "
+        "tipo_instituicao STRING, cod_conglomerado STRING, ano_mes STRING",
+        "Instituição -> segmento prudencial do BCB (D27, D36). aliases: nomes comerciais separados por |, de "
+        "etl/seeds/ref_emissores_aliases.csv. ano_mes: posição do cadastro. Chave: cnpj_raiz."),
     "gold.ref_termos_busca": (
         "termo STRING, expansao STRING",
         "Abreviações e termos genéricos da busca por nome. Fonte de verdade: etl/seeds/ref_termos_busca.csv."),

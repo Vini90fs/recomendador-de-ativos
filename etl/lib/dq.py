@@ -17,6 +17,8 @@ MAX_DIAS_ATRASO_DIARIO = 10
 MAX_DIAS_SEM_DADO_MENSAL = 31
 # IPCA é publicado por volta do dia 10 do mês seguinte: o último mês pode ter até ~75 dias.
 MAX_DIAS_ATRASO_MENSAL = 75
+# Cadastro de instituições do BCB: trimestral, publicado com alguns meses de atraso.
+MAX_DIAS_ATRASO_CADASTRO_BCB = 270
 # Fundo: variação acima disto entre duas cotas seguidas é tratada como desdobramento, amortização ou erro, e
 # a rentabilidade da janela fica nula. Limite de qualidade de dado, não regra da filosofia (decisoes.md D25).
 # 30% seria pouco: em 26/10/2026 o Ibovespa caiu 13,9%, a mediana dos fundos de ações caiu 16,6% e 166 fundos
@@ -184,6 +186,29 @@ def checar_rentabilidade(df: pd.DataFrame, chave: list[str], tabela: str) -> lis
     return out
 
 
+# ---------------------------------------------------------------- emissores (BCB)
+
+def checar_emissores(df: pd.DataFrame, hoje: date, tabela: str = "silver.emissores") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["cnpj_raiz"], FALHA)]
+    for seg in ("S1", "S2", "S3", "S4", "S5"):
+        n = int((df["emissor_segmento"] == seg).sum())
+        out.append(linha(tabela, f"instituicoes_{seg}", OK if n else FALHA, f"{n} instituições", n))
+    n = int(df["emissor_segmento"].isna().sum())
+    out.append(linha(tabela, "segmento_sem_dado", AVISO if n else OK, f"{n} de {len(df)} sem segmento no BCB", n))
+    ultimo = str(df["ano_mes"].max())
+    dias = (hoje - date(int(ultimo[:4]), int(ultimo[4:]), 28)).days
+    out.append(linha(tabela, "atualizacao", AVISO if dias > MAX_DIAS_ATRASO_CADASTRO_BCB else OK,
+                     f"posição {ultimo} ({dias} dias)", dias))
+    return out
+
+
+def checar_ref_emissores(ref: pd.DataFrame, aliases: pd.DataFrame, tabela: str = "gold.ref_emissores") -> list[dict]:
+    orfaos = aliases.loc[~aliases["cnpj_raiz"].isin(ref["cnpj_raiz"]), "alias"].tolist()
+    return [contagem(tabela, ref), duplicidade(tabela, ref, ["cnpj_raiz"], FALHA),
+            linha(tabela, "apelido_fora_do_cadastro", FALHA if orfaos else OK,
+                  f"{len(orfaos)} de {len(aliases)} apelidos: {orfaos[:5]}", len(orfaos))]
+
+
 # ---------------------------------------------------------------- fundos (CVM)
 
 def checar_fundos_cadastro(df: pd.DataFrame, tabela: str = "silver.fundos_cadastro") -> list[dict]:
@@ -249,6 +274,10 @@ def checar_fundos_gold(df: pd.DataFrame, rentab: pd.DataFrame, tabela: str = "go
     sem = int(df["data_ref"].isna().sum())
     out.append(linha(tabela, "sem_cotas", FALHA if sem == len(df) else AVISO if sem else OK,
                      f"{sem} de {len(df)} fundos sem cota válida no período", sem))
+    for col in ("emissor_segmento", "gestor_segmento"):
+        n = int(df[col].isna().sum())
+        out.append(linha(tabela, f"{col}_sem_dado", FALHA if n == len(df) else AVISO if n else OK,
+                         f"{n} de {len(df)} fundos", n))
     n = int((pd.to_numeric(df["historico_anos"]) < 0).sum())
     out.append(linha(tabela, "historico_negativo", FALHA if n else OK, f"{n} fundos", n))
     for motivo in ("salto_de_cota", "cota_desatualizada", "buraco_no_inicio_da_janela"):

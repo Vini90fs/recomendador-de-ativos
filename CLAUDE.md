@@ -50,7 +50,7 @@ README.md
 
 ## 5. Contrato do motor de regras
 
-**Características padronizadas** (dict; campos ausentes = `None`): `classe`, `tipo`, `emissor`, `emissor_segmento`, `indexador`, `taxa`, `percentual_cdi`, `vencimento_ano`, `liquidez_dias`, `isento_ir`, `setor`, `tipo_fii`, `n_imoveis`, `n_inquilinos`, `n_regioes`, `historico_anos`, `classe_fundo`, `eh_fic`, `publico_alvo`, `rentab_vs_cdi_12m`, `fonte_dados` (`base` | `texto`).
+**Características padronizadas** (dict; campos ausentes = `None`): `classe`, `tipo`, `emissor`, `emissor_segmento`, `gestor_segmento` (só fundos), `indexador`, `taxa`, `percentual_cdi`, `vencimento_ano`, `liquidez_dias`, `isento_ir`, `setor`, `tipo_fii`, `n_imoveis`, `n_inquilinos`, `n_regioes`, `historico_anos`, `classe_fundo`, `eh_fic`, `publico_alvo`, `rentab_vs_cdi_12m`, `fonte_dados` (`base` | `texto`).
 
 **Entradas opcionais do usuário** (a Fase 6 pede na tela; ausentes = `None`, e as regras que dependem delas não disparam): `prazo_objetivo_anos` (0 = reserva de emergência), `perfil_investidor` (ex.: `iniciante`).
 

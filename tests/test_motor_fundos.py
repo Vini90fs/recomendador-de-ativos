@@ -74,7 +74,15 @@ def test_liquidez_nula_nunca_satisfaz_regra_de_liquidez(base, prazo, regras, par
         assert r["veredito"] == "nao_recomenda"
 
 
+@pytest.mark.parametrize("gestor, avisa", [("S1", False), ("S3", True), (None, True)])
+def test_gestor_fora_das_instituicoes_grandes_vira_aviso_e_nao_reprova(gestor, avisa, regras, parametros):
+    """D27: quem define a instituição grande é o administrador; o gestor só gera condição."""
+    r, ids = _avaliar({**DI_RESERVA, "gestor_segmento": gestor, "prazo_objetivo_anos": 0}, regras, parametros)
+    assert r["veredito"] == "recomenda_com_condicao" and r["objetivo"] == "reserva de emergência"
+    assert ("R42_GESTOR_FORA_DO_CADASTRO" in ids) is avisa
+
+
 def test_fundo_di_sem_segmento_do_administrador_nao_serve_para_a_reserva(regras, parametros):
-    """Estado da base até a Fase 4: emissor_segmento nulo nunca conta como instituição grande."""
+    """emissor_segmento nulo nunca conta como instituição grande."""
     r, ids = _avaliar({**DI_RESERVA, "emissor_segmento": None, "prazo_objetivo_anos": 0}, regras, parametros)
     assert r["veredito"] == "nao_recomenda" and "R42_RESERVA_FUNDO_DI" not in ids

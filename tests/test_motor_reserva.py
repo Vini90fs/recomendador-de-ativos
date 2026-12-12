@@ -40,7 +40,7 @@ CASOS = [
         {"R42_RESERVA_CDB", "R43_FGC_BANCO_GRANDE"},
         id="cdb_s1_liquidez_diaria_aceito"),
     pytest.param(
-        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S1",
+        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S1", "gestor_segmento": "S1",
          "rentab_vs_cdi_12m": 0.98, "historico_anos": 15, "prazo_objetivo_anos": 0},
         "recomenda_com_condicao", "reserva de emergência", None,
         {"R42_RESERVA_FUNDO_DI", "R44_ESCADA_LIQUIDEZ_CURTA"},

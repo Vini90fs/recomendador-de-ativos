@@ -80,7 +80,7 @@ CASOS = [
         id="ativo_sem_regra_aplicavel"),
     # Casos extras, também fora dos exemplos do enunciado.
     pytest.param(
-        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S1",
+        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S1", "gestor_segmento": "S1",
          "rentab_vs_cdi_12m": 0.97, "historico_anos": 12},
         "recomenda_com_condicao", "reserva de emergência",
         {"R42_RESERVA_FUNDO_DI", "R44_ESCADA_LIQUIDEZ_CURTA"},

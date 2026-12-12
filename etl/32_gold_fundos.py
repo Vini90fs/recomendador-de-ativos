@@ -6,7 +6,7 @@
 # MAGIC - `gold.fundos_rentabilidade`: 12/24/36 meses e % do CDI entre as mesmas datas (decisoes.md D26).
 # MAGIC - `gold.ref_termos_busca`: abreviações da busca por nome, do seed.
 # MAGIC
-# MAGIC Depende de `gold.benchmarks` (CDI). FALHA nas checagens: nada é gravado.
+# MAGIC Depende de `gold.benchmarks` (CDI) e de `silver.emissores` (segmento do administrador e do gestor, D27). FALHA nas checagens: nada é gravado.
 
 # COMMAND ----------
 
@@ -55,6 +55,7 @@ WHERE i.cota > 0
 """
 with etapa("1a leitura: cadastro e CDI"):
     silver = ler(spark, "silver.fundos_cadastro")
+    emissores = ler(spark, "silver.emissores")
     cdi = spark.sql(f"SELECT data, indice_acumulado FROM {nome_completo('gold.benchmarks')} WHERE benchmark = 'cdi'").toPandas()
 if cdi.empty:
     raise FormatoInesperado("gold.benchmarks sem a série do CDI")
@@ -79,7 +80,7 @@ for i in range(0, len(ids), FUNDOS_POR_LEVA):
         partes.append(rentabilidade_fundos(leva, cotas, cdi, data_max))
 with etapa("2b cálculo: tabela de fundos"):
     rentab = pd.concat(partes, ignore_index=True)
-    fundos = gold_fundos(silver, resumo, rentab, data_max)
+    fundos = gold_fundos(silver, resumo, rentab, data_max, emissores)
 
 # COMMAND ----------
 
