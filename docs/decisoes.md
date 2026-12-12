@@ -155,3 +155,12 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **`liquidez_dias` do Tesouro não foi incluído.** Não encontrei fonte verificável (o site do Tesouro Direto respondeu 403 ao acesso automatizado), e a regra 7 proíbe inventar. O campo fica ausente. Nenhuma regra atual de Tesouro depende dele (a reserva aceita só os dois produtos da 4.2, D9).
 - **Nome do título** = tipo + ano de vencimento do CSV (ex.: "Tesouro IPCA+ 2035"). Se o mesmo tipo tiver dois vencimentos no mesmo ano, o nome leva a data completa. **Limitação:** para Renda+ e Educa+, o ano do CSV é o do último pagamento, não o ano do nome comercial (Renda+ "2065" aparece como 2084).
 - **`rentabilidade` de benchmark:** a janela termina no último dado da série. Para o IPCA, que é mensal, isso dá meses cheios (o último IPCA publicado), não a data exata do título.
+
+### D20. Novas tentativas quando uma fonte oscila (12/12/2026, aprovada pelo usuário)
+- **Decisão:** `etl/lib/fontes.py` tenta até 5 vezes, com esperas de 10, 20, 40 e 80 segundos, em erro de rede, HTTP 5xx ou página HTML com status 200. Vale para todas as fontes que usam `baixar()`. HTTP 4xx e resposta vazia falham na hora.
+- **Motivo:** em 12/12/2026 o SGS do Banco Central oscilou entre 200, 502 e 503, e também respondeu página de erro em HTML com status 200. O Job falhou na etapa do SGS com as 2 tentativas e 10 segundos de espera que havia.
+- **Limite:** cada chamada tem prazo total de 300 segundos, somando requisições e esperas. Depois dele, nenhuma tentativa nova começa, e o timeout da última encolhe para caber no prazo.
+- **Regra 7 mantida:** se todas as tentativas falharem, `baixar()` levanta `FonteIndisponivel`, o Job termina em erro e nada é gravado por aquela etapa. A repetição de tarefa do Job não mudou.
+- **Descartadas:** (a) usar o último dado gravado quando a fonte falha, porque esconderia dado velho; (b) trocar a fonte de CDI, Selic e IPCA, porque exigiria validar outra fonte a 3 dias do prazo.
+- **Limitação:** resolve oscilação curta. Com o SGS fora do ar por vários minutos, o Job falha e precisa ser rodado de novo; a gold anterior continua disponível para o app.
+- O SGS também responde HTML com status 200 quando a janela pedida não tem nenhum dado. Esse caso falha do mesmo jeito, só que depois das 5 tentativas.

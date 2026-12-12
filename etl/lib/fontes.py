@@ -9,30 +9,50 @@ import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; recomendador-etl/1.0)"}
 TIMEOUT_S = 120
-TENTATIVAS = 2
-ESPERA_ENTRE_TENTATIVAS_S = 10
+# Espera antes da 2ª, 3ª, 4ª e 5ª tentativas (decisoes.md D20).
+ESPERAS_S = (10, 20, 40, 80)
+TENTATIVAS = len(ESPERAS_S) + 1
+# Teto por chamada de baixar (requisições + esperas): nenhuma tentativa nova começa depois dele.
+# O timeout do requests conta inatividade: um download grande que segue chegando não é cortado.
+PRAZO_TOTAL_S = 300
 
 
 class FonteIndisponivel(RuntimeError):
-    """Rede falhou, HTTP diferente de 200 ou resposta vazia."""
+    """Rede falhou, HTTP diferente de 200, resposta vazia ou página HTML no lugar do dado."""
+
+
+def _e_html(conteudo: bytes) -> bool:
+    """Nenhuma fonte do projeto publica HTML: com status 200, é página de erro do servidor."""
+    return conteudo.removeprefix(b"\xef\xbb\xbf").lstrip()[:20].lower().startswith((b"<html", b"<!doctype html"))
 
 
 def baixar(url: str, params: dict | None = None) -> bytes:
-    """GET com uma nova tentativa só para erro de rede ou HTTP 5xx. Devolve o corpo (bytes)."""
+    """GET que devolve o corpo (bytes). Tenta de novo, com espera crescente, em erro de rede, HTTP 5xx
+    ou HTML com status 200; para em TENTATIVAS ou PRAZO_TOTAL_S e levanta FonteIndisponivel."""
     ultimo_erro = ""
+    inicio = time.monotonic()
     for tentativa in range(1, TENTATIVAS + 1):
         try:
-            r = requests.get(url, params=params, headers=HEADERS, timeout=TIMEOUT_S)
+            r = requests.get(url, params=params, headers=HEADERS,
+                             timeout=min(TIMEOUT_S, max(1, PRAZO_TOTAL_S - (time.monotonic() - inicio))))
         except requests.RequestException as e:
             ultimo_erro = f"{type(e).__name__}: {e}"
         else:
             if r.status_code == 200:
                 if not r.content.strip():
                     raise FonteIndisponivel(f"resposta vazia de {r.url}")
-                return r.content
-            ultimo_erro = f"HTTP {r.status_code} em {r.url}: {r.text[:300]}"
-            if r.status_code < 500:
-                break  # 4xx não melhora tentando de novo
-        if tentativa < TENTATIVAS:
-            time.sleep(ESPERA_ENTRE_TENTATIVAS_S)
-    raise FonteIndisponivel(ultimo_erro)
+                if not _e_html(r.content):
+                    return r.content
+                ultimo_erro = f"HTTP 200 com página HTML em {r.url}: {r.text[:300]}"
+            else:
+                ultimo_erro = f"HTTP {r.status_code} em {r.url}: {r.text[:300]}"
+                if r.status_code < 500:
+                    break  # 4xx não melhora tentando de novo
+        if tentativa == TENTATIVAS:
+            break
+        espera = ESPERAS_S[tentativa - 1]
+        if time.monotonic() - inicio + espera >= PRAZO_TOTAL_S:
+            break
+        print(f"tentativa {tentativa} de {TENTATIVAS} falhou, nova em {espera} s: {ultimo_erro[:120]}", flush=True)
+        time.sleep(espera)
+    raise FonteIndisponivel(f"{tentativa} tentativa(s) em {time.monotonic() - inicio:.0f} s; última: {ultimo_erro}")

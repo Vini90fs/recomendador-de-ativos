@@ -11,9 +11,24 @@ class _Resp:
         self.text = content.decode("utf-8", "replace")
 
 
+class _Relogio:
+    """Substitui o módulo time em fontes: a espera só avança o relógio simulado."""
+    def __init__(self):
+        self.agora, self.esperas = 0.0, []
+
+    def monotonic(self):
+        return self.agora
+
+    def sleep(self, s):
+        self.esperas.append(s)
+        self.agora += s
+
+
 @pytest.fixture(autouse=True)
-def sem_espera(monkeypatch):
-    monkeypatch.setattr(fontes.time, "sleep", lambda s: None)
+def relogio(monkeypatch):
+    r = _Relogio()
+    monkeypatch.setattr(fontes, "time", r)
+    return r
 
 
 def _simular(monkeypatch, respostas):
@@ -41,23 +56,48 @@ def test_404_falha_sem_nova_tentativa(monkeypatch):
     assert len(chamadas) == 1
 
 
-def test_500_tenta_de_novo_e_falha(monkeypatch):
-    chamadas = _simular(monkeypatch, [_Resp(503, b"x"), _Resp(503, b"x")])
-    with pytest.raises(fontes.FonteIndisponivel, match="HTTP 503"):
+HTML = b"\r\n<html>\n<head></head><body>Requisicao invalida</body></html>"
+
+
+@pytest.mark.parametrize("resposta, trecho", [
+    (_Resp(503, b"x"), "HTTP 503"),
+    (_Resp(502, b"x"), "HTTP 502"),
+    (_Resp(200, HTML), "HTTP 200 com página HTML"),
+    (_Resp(200, b"\xef\xbb\xbf<!DOCTYPE html><p>erro</p>"), "HTTP 200 com página HTML"),
+    (requests.Timeout("lento"), "Timeout: lento"),
+])
+def test_falha_em_todas_as_tentativas_levanta(monkeypatch, relogio, resposta, trecho):
+    chamadas = _simular(monkeypatch, [resposta])
+    with pytest.raises(fontes.FonteIndisponivel, match=trecho):
         fontes.baixar("u")
-    assert len(chamadas) == fontes.TENTATIVAS
+    assert len(chamadas) == 5
+    assert relogio.esperas == [10, 20, 40, 80]
+
+
+@pytest.mark.parametrize("falha", [_Resp(503, b"x"), _Resp(502, b"x"), _Resp(200, HTML)])
+def test_recupera_na_quinta_tentativa(monkeypatch, falha):
+    chamadas = _simular(monkeypatch, [falha] * 4 + [_Resp(200, b"[]")])
+    assert fontes.baixar("u") == b"[]"
+    assert len(chamadas) == 5
+
+
+def test_prazo_total_limita_o_pior_caso(monkeypatch, relogio):
+    timeouts = []
+
+    def get(url, timeout, **kw):  # servidor que segura a conexão até o timeout
+        timeouts.append(timeout)
+        relogio.agora += timeout
+        raise requests.Timeout("lento")
+    monkeypatch.setattr(fontes.requests, "get", get)
+    with pytest.raises(fontes.FonteIndisponivel, match="Timeout"):
+        fontes.baixar("u")
+    assert timeouts == [120, 120, 30]  # 120 + 10 + 120 + 20 + 30 = 300 s
+    assert relogio.agora == fontes.PRAZO_TOTAL_S
 
 
 def test_erro_de_rede_recupera_na_segunda(monkeypatch):
     _simular(monkeypatch, [requests.ConnectionError("caiu"), _Resp(200, b"ok")])
     assert fontes.baixar("u") == b"ok"
-
-
-def test_erro_de_rede_nas_duas_tentativas_falha(monkeypatch):
-    chamadas = _simular(monkeypatch, [requests.ConnectionError("caiu"), requests.Timeout("lento")])
-    with pytest.raises(fontes.FonteIndisponivel, match="Timeout: lento"):
-        fontes.baixar("u")
-    assert len(chamadas) == fontes.TENTATIVAS
 
 
 def test_corpo_vazio_falha(monkeypatch):
