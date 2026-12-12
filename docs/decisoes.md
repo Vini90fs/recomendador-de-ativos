@@ -74,7 +74,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Prazo do IR por ano:** `prazo_dias = anos_ate_vencimento × 365`, porque a entrada costuma trazer só o ano. Um título que vence no ano seguinte cai na faixa de 17,5%.
 - **Equivalente bruto só para isentos com `percentual_cdi`.** Isentos prefixados ou IPCA+ já são barrados por D3 quando são bancários, e a função `equivalente_bruto` aceita qualquer taxa se a Fase 5 precisar.
 - **Regras de carteira** (ordem de alocação 4.1, 70/30 4.1, 40/40/20 4.3, um vencimento por ano 4.3, levar ao vencimento 4.3, ≥ 50% em tijolo 4.5): o motor avalia um ativo, não uma carteira. Por isso elas entram como texto da condição ou da mensagem nas regras da classe (`R43_VARAL`, `R43_IPCA_LONGO_PRAZO`, `R45_MINIMO_TIJOLO`, `R46_FILTROS_ACAO`), não como bloqueio.
-- **FII de papel e de infraestrutura** recomendam com condição (≥ 50% em tijolo na carteira). O multi-multi-multi é aplicado só a FII de tijolo. FII híbrido ou de tipo desconhecido não tem regra própria e cai em `sem_regra_aplicavel`, exceto pela regra de inquilino único.
+- **FII de papel e de infraestrutura** recomendam com condição (≥ 50% em tijolo na carteira). O multi-multi-multi é aplicado só a FII de tijolo. FII híbrido ou sem tipo recebe condição desde a D30 *(antes caía em `sem_regra_aplicavel`)*.
 - **Ação sempre recomenda com condição** (`R46_FILTROS_ACAO`). Os três filtros (qualidade do ativo, da gestão e preço) não têm limite numérico no enunciado. Inventar um P/L ou ROE de corte seria decidir por conta própria.
 - **Tesouro Selic** entra no varal como qualquer título público. A frase "pós entra por CDB" foi lida como restrição a títulos bancários (D3), não como proibição do Tesouro Selic.
 - **Escada de liquidez (4.4):** para prazo a partir de `varal_min_anos`, nenhuma liquidez é barrada. "Menos liquidez" é permissão, não exigência. Nesse caso a regra que se aplica é "prefere-se renda fixa direta" (`R44_PREFERE_RF_DIRETA`).
@@ -102,7 +102,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - Garantia por teste: não há número fixo nos textos, e todo `{placeholder}` existe como parâmetro ou campo.
 
 ### D14. Regras derivadas (P11, P12, P13)
-- Regra que é síntese minha, e não frase do enunciado, tem nome "Regra derivada (seção): …". São 10 regras, conferidas por teste.
+- Regra que é síntese minha, e não frase do enunciado, tem nome "Regra derivada (seção): …". A lista completa é conferida por teste.
 
 ## Fora desta fase
 
@@ -175,7 +175,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Histórico:** 38 meses de informe diário (36 da janela mais longa, o mês corrente e um de folga).
 - **Motivo:** é o que uma pessoa física consegue comprar. Multimercado entra para ser reconhecido e reprovado com dados na tela, e não por falta deles.
 - **Fora da base:** fundo exclusivo, para investidor profissional, FIDC, FIP, FMP-FGTS e fundo encerrado. Recebem a resposta de "não encontrei dados". FIDC e FIP não estão no informe diário, e a CVM não tem um campo que diga "estruturado".
-- **Sem regra na filosofia:** fundo de ações ou cambial que não é FIC sai como `sem_regra_aplicavel`, salvo se o histórico curto o reprovar. Tabela e gráfico aparecem do mesmo jeito.
+- **Sem regra na filosofia:** fundo de ações ou cambial que não é FIC sai como `sem_regra_aplicavel`, salvo se o histórico curto o reprovar ou, no fundo de ações, se caírem os bloqueios da 4.1 (D31). Tabela e gráfico aparecem do mesmo jeito.
 
 ### D22. FIC de renda fixa × fundo de fundos (4.2 × 4.4) — conflito
 - **Conflito:** a 4.4 deixa de fora fundo de fundos. A 4.2 manda a reserva para fundo DI, e 210 dos 336 fundos DI da base são FIC.
@@ -222,3 +222,40 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Ressalva:** cerca de 35 dos 246 fundos DI com administrador S1 têm gestora independente. A instituição grande, nesse caso, guarda e fiscaliza, mas não escolhe os ativos.
 - **Gestor:** o segmento do gestor também é gravado, e a tela mostra os dois. Se for barato, gestora independente gera "recomenda com condição".
 - **Fonte:** a API Olinda do IFDATA responde HTTP 500 em 12/12/2026. O site do IF.data publica o mesmo cadastro (`www3.bcb.gov.br/ifdata/rest/arquivos`), com dados de setembro de 2026.
+
+## Fase 4: correções do motor (12/12/2026, aprovadas pelo usuário)
+
+Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
+
+### D28. Regras de isento só para renda fixa direta (4.3)
+- **Problema:** `R43_ISENTO_SEM_TAXA` e `R43_ISENTO_EQUIVALENTE_BRUTO` valiam para qualquer classe. Um FII é isento e não tem "% do CDI", então um FII de tijolo multi-multi-multi saía "recomenda com condição" por falta de uma taxa que não existe.
+- **Decisão:** as duas regras só valem para `classes_renda_fixa_direta`.
+
+### D29. Título vencido e título que vence depois do objetivo (4.3)
+- **Vencido:** ano de vencimento anterior ao ano de referência dá "não recomenda" (`R43_TITULO_VENCIDO`). Antes saía recomendado para "objetivos com data". **Limitação:** o motor recebe só o ano, e um título vencido há meses no próprio ano corrente não é detectado.
+- **Depois do objetivo:** a 4.3 manda levar o título até o vencimento. Se ele vence depois do prazo do objetivo, o dinheiro não está disponível na data: "não recomenda" (`R43_VENCE_DEPOIS_DO_OBJETIVO`). A folga aceita é `tolerancia_vencimento_objetivo_anos` (0).
+- **Campo derivado novo:** `anos_alem_do_objetivo`, porque uma condição compara um campo com um valor ou parâmetro, nunca com outro campo. **Descartada:** criar um operador que compara dois campos, que complicaria a gramática por um único caso.
+- **Exceção:** CDB com liquidez até `liquidez_max_reserva_dias`. O resgate não depende do vencimento. LCI e LCA não entram na exceção.
+- **Reserva:** fica fora desta regra, porque `R42_RESERVA_SO_PRODUTOS_ACEITOS` já decide.
+
+### D30. FII sem tipo ou híbrido e fundo sem classe (critério da D10)
+- **Decisão:** "recomenda com condição", com a mensagem "Não encontrei dados de…" (`R45_TIPO_NAO_DEFINIDO`, `R44_FUNDO_SEM_CLASSE`). Os tipos tratados como indefinidos ficam em `tipos_fii_sem_predominancia`.
+- **Risco aceito:** um FII sem tipo na base pode ser de desenvolvimento ou de agro. Por isso a condição manda conferir exatamente isso.
+
+### D31. Fundo de ações é renda variável (4.1)
+- **Decisão:** os dois bloqueios da 4.1 (prazo do objetivo e iniciante) passam a valer para as classes de `classes_fundo_renda_variavel` (`acoes`). Cambial fica fora: a 4.1 trata dólar como etapa própria.
+
+### D32. Toda recomendação tem objetivo (seção 3 do enunciado)
+- **Problema:** título sem vencimento e fundo sem liquidez saíam recomendados sem objetivo. LCI de liquidez diária sem vencimento saía "recomenda" pleno, contra a D10.
+- **Decisão:** o objetivo diz o que falta saber ("objetivo com data (a definir pelo vencimento)", "a definir pelo prazo de resgate do fundo"). Título de liquidez diária sem vencimento ganhou regra própria (`R43_LIQUIDEZ_DIARIA_SEM_VENCIMENTO`).
+- **Garantia:** um teste varre as combinações de características de renda fixa, fundo e renda variável e exige objetivo em toda recomendação.
+
+### D33. FII que investe em outros FIIs é fundo de fundos (4.4 por analogia)
+- **Decisão:** "não recomenda" (`R44_FII_FUNDO_DE_FUNDOS`), para os tipos em `tipos_fii_fundo_de_fundos`.
+- **O enunciado não diz isso:** a 4.4 exclui "fundo de fundos" ao falar de fundos de investimento, e a 4.5 não cita FII de FIIs. É uma analogia, e o nome da regra diz isso na tela.
+- **Descartada:** tratar como FII complementar, ao lado do de papel. **Motivo:** a razão da 4.4 (investir por meio de outro fundo) é a mesma.
+
+### D34. Piso de 90% do CDI para CDB, LCI e LCA pós-fixados
+- **O corte não vem do enunciado.** A 4.4 fixa piso só para fundo. Sem piso, um CDB de banco grande a 70% do CDI saía "recomenda" pleno.
+- **Decisão:** abaixo de `piso_cdi_rf_bancaria` (0,90) o título recebe condição, nunca reprovação. Exatamente 90% não dispara.
+- **Isentos** são comparados pelo equivalente bruto (4.3), não pela taxa nominal: com IR de 15%, uma LCI a 80% do CDI equivale a 94,1% e passa; a 76%, equivale a 89,4% e recebe a condição. Por isso são duas regras, `R43_PISO_CDI_BANCARIA` e `R43_PISO_CDI_BANCARIA_ISENTO`, com o mesmo parâmetro.
