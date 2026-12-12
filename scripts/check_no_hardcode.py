@@ -4,12 +4,14 @@ Regra inviolável 1 do CLAUDE.md: o julgamento usa só características, nunca o
 do ativo. Esta é a ÚNICA lista de nomes do repositório, e existe só para detectar
 violações. Chamado por scripts/check_no_hardcode.sh. Sai com 1 se encontrar algo.
 
-Alvos: src/, app/ e etl/ inteiros (exceto etl/seeds/) e os seeds etl/seeds/regras*.csv e
-etl/seeds/parametros*.csv. Os seeds de referência (etl/seeds/ref_*.csv) ficam de fora de
-propósito: eles contêm nomes de emissores e tickers por definição.
+Alvos: src/, app/, resources/ e etl/ inteiros (exceto etl/seeds/), os seeds de regras e
+parâmetros e os seeds de referência (etl/seeds/ref_*.csv). Um seed de referência só pode ter
+as categorias de nome listadas para ele em REF_PERMITIDO (ex.: apelido de emissor -> CNPJ), e
+nunca uma coluna de julgamento (COLUNAS_PROIBIDAS_REF): porte e tipo vêm da fonte oficial.
 """
 from __future__ import annotations
 
+import csv
 import io
 import re
 import sys
@@ -18,9 +20,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PASTAS_OBRIGATORIAS = ("src", "app", "etl")
-# Pasta varrida só pelos SEEDS_GLOBS (os seeds de referência ficam de fora).
+PASTAS_OPCIONAIS = ("resources",)
+# Pasta varrida só pelos SEEDS_GLOBS e pelo REF_GLOB.
 PASTAS_EXCLUIDAS = ("etl/seeds",)
 SEEDS_GLOBS = ("etl/seeds/regras*.csv", "etl/seeds/parametros*.csv")
+REF_GLOB = "etl/seeds/ref_*.csv"
+# Categorias de nome que cada seed de referência pode conter. Fora da lista: nenhuma.
+REF_PERMITIDO = {
+    "ref_emissores_aliases.csv": {"nome de instituicao"},  # apelido -> CNPJ; o segmento vem do BCB
+    "ref_benchmarks.csv": {"ticker", "ticker Yahoo"},       # símbolo do índice ou ETF de comparação
+}
+COLUNAS_PROIBIDAS_REF = {"veredito", "efeito", "recomenda", "recomendado", "nao_recomenda", "aprovado",
+                         "reprovado", "alternativa", "objetivo", "ticker", "tipo_fii"}
+# Só no seed de apelidos: o porte não pode ser digitado à mão.
+COLUNAS_PROIBIDAS_POR_REF = {"ref_emissores_aliases.csv": {"emissor_segmento", "segmento", "porte"}}
 EXTENSOES = {".py", ".json", ".yaml", ".yml", ".csv"}
 
 # Ticker em MAIÚSCULAS em qualquer lugar do arquivo: 4 letras + 1 ou 2 dígitos.
@@ -89,12 +102,27 @@ def verificar_arquivo(caminho: Path) -> list[tuple[str, int, str]]:
     return list(achados)
 
 
+def verificar_seed_ref(caminho: Path) -> list[tuple[str, int, str]]:
+    """Seed de referência: só as categorias permitidas para ele e nenhuma coluna de julgamento."""
+    permitido = REF_PERMITIDO.get(caminho.name, set())
+    achados = [a for a in verificar_arquivo(caminho) if a[0] not in permitido]
+    proibidas = COLUNAS_PROIBIDAS_REF | COLUNAS_PROIBIDAS_POR_REF.get(caminho.name, set())
+    for n, linha in enumerate(caminho.read_text(encoding="utf-8-sig", errors="replace").splitlines(), start=1):
+        if linha.strip() and not linha.startswith("#"):  # primeira linha de dados = cabeçalho
+            colunas = {c.strip().lower() for c in next(csv.reader([linha]))}
+            achados += [("coluna de julgamento", n, c) for c in sorted(colunas & proibidas)]
+            break
+    return achados
+
+
 def coletar_arquivos(root: Path) -> tuple[list[Path], list[str]]:
     """Devolve (arquivos a verificar, erros de configuração)."""
     erros, arquivos = [], []
-    for pasta in PASTAS_OBRIGATORIAS:
+    for pasta in PASTAS_OBRIGATORIAS + PASTAS_OPCIONAIS:
         p = root / pasta
         if not p.is_dir():
+            if pasta in PASTAS_OPCIONAIS:
+                continue
             erros.append(f"pasta obrigatória ausente: {pasta}/")
             continue
         arquivos += [f for f in p.rglob("*")
@@ -116,10 +144,15 @@ def main(root: Path = ROOT) -> int:
         for categoria, n, val in verificar_arquivo(arq):
             print(f"FALHA [{categoria}] {arq.relative_to(root).as_posix()}:{n}: {val}")
             falhou = True
+    refs = sorted(root.glob(REF_GLOB))
+    for arq in refs:
+        for categoria, n, val in verificar_seed_ref(arq):
+            print(f"FALHA [{categoria}] {arq.relative_to(root).as_posix()}:{n}: {val}")
+            falhou = True
     if falhou:
         print("check_no_hardcode: REPROVADO")
         return 1
-    print(f"check_no_hardcode: OK ({len(arquivos)} arquivos em src/, app/, etl/ e seeds de regras)")
+    print(f"check_no_hardcode: OK ({len(arquivos) + len(refs)} arquivos em src/, app/, etl/, resources/ e seeds)")
     return 0
 
 

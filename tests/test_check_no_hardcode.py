@@ -91,12 +91,33 @@ def test_nao_gera_falso_positivo(tmp_path, capsys, conteudo):
     assert codigo == 0, saida
 
 
-def test_ignora_seeds_de_referencia(tmp_path, capsys):
-    ref = "ticker,tipo\nHGLG11,tijolo\n"
-    emissores = "nome,segmento\nBanco Inter,S3\n"
-    codigo, saida = _rodar(tmp_path, {"etl/seeds/ref_fii.csv": ref,
-                                      "etl/seeds/ref_emissores.csv": emissores}, capsys)
+def test_seed_de_referencia_aceita_so_a_categoria_prevista_para_ele(tmp_path, capsys):
+    codigo, saida = _rodar(tmp_path, {
+        "etl/seeds/ref_emissores_aliases.csv": "# fonte: BCB\nalias,cnpj_raiz\nbanco inter,00000001\n",
+        "etl/seeds/ref_benchmarks.csv": "serie,simbolo\nifix,XFIX11.SA\n"}, capsys)
     assert codigo == 0, saida
+
+
+@pytest.mark.parametrize("seed, conteudo", [
+    # lista de ativos com tipo digitado à mão
+    ("ref_fii.csv", "codigo,tipo\nHGLG11,tijolo\n"),
+    # nome de instituição num seed que não é o de apelidos
+    ("ref_termos_busca.csv", "termo,expansao\nBRADESCO,\n"),
+    # ticker no seed de apelidos, que só aceita instituição
+    ("ref_emissores_aliases.csv", "alias,cnpj_raiz\nPETR4,00000001\n"),
+    # porte digitado à mão em vez de vir do BCB
+    ("ref_emissores_aliases.csv", "# fonte\nalias,cnpj_raiz,segmento\nbanco inter,00000001,S1\n"),
+    # veredito por linha
+    ("ref_benchmarks.csv", "simbolo,veredito\nXFIX11.SA,recomenda\n"),
+])
+def test_reprova_seed_de_referencia_com_lista_de_ativos_ou_julgamento(tmp_path, capsys, seed, conteudo):
+    codigo, saida = _rodar(tmp_path, {f"etl/seeds/{seed}": conteudo}, capsys)
+    assert codigo == 1, saida
+
+
+def test_cobre_resources(tmp_path, capsys):
+    codigo, _ = _rodar(tmp_path, {"resources/job.yml": "nome: HGLG11\n"}, capsys)
+    assert codigo == 1
 
 
 def test_avisa_quando_nao_ha_seeds_de_regras(tmp_path, capsys):
