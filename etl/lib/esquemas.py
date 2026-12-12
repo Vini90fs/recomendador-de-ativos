@@ -45,7 +45,7 @@ ESQUEMAS = {
     "gold.tesouro_rentabilidade": (
         "titulo STRING, tipo_titulo STRING, vencimento DATE, janela_meses INT, data_ref DATE, data_inicio DATE, "
         "rentabilidade DOUBLE, benchmark STRING, rentabilidade_benchmark DOUBLE, motivo_nulo STRING",
-        "Variação do PU base em 12/24/36 meses por título ativo e do benchmark no mesmo período. "
+        "Variação do PU base em 12/24/36 meses por título ativo e do benchmark em janela de mesmo tamanho (IPCA: meses cheios até o último publicado). "
         "Null com motivo_nulo = paga_cupom (decisoes.md D17), historico_insuficiente ou buraco_no_inicio_da_janela."),
     "gold.regras": (
         "regra_id STRING, secao STRING, nome STRING, classe_alvo STRING, condicao STRING, efeito STRING, "

@@ -129,16 +129,24 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ### D18. Checagens de qualidade: FALHA trava a gold
 - **Decisão:** cada notebook grava o resultado das suas checagens em `gold.dq_checks`, com resultado `OK`, `AVISO` ou `FALHA`, e mantém só a última execução de cada tabela. Se houver `FALHA`, o notebook dá `raise` **depois** de gravar as checagens e **antes** de gravar a tabela gold. O Job termina em erro e a gold anterior fica intacta.
-- **FALHA:** chave duplicada na silver ou na gold; CDI ou Selic ≤ 0; PU base ≤ 0 em `gold.tesouro_historico`; tabela vazia; título sem indexador.
+- **FALHA:**
+  - tabela vazia; chave duplicada na silver ou na gold;
+  - CDI ou Selic ≤ 0; índice acumulado ≤ 0 em `gold.benchmarks`; PU base ≤ 0 em `gold.tesouro_historico`;
+  - título sem indexador; nenhum título ativo na última `data_base`;
+  - rentabilidade nula sem motivo (em `gold.benchmark_rentabilidade`, qualquer nulo); título com benchmark indicado e sem a rentabilidade dele.
 - **AVISO:**
   - duplicata na bronze, que é removida na silver;
-  - buraco no histórico acima do limite;
-  - IPCA negativo, porque deflação acontece de verdade;
+  - buraco no histórico acima do limite, no conjunto das datas e por título;
+  - série que começa depois de `data_inicio` além da tolerância (5 dias na diária, 31 na mensal);
+  - IPCA negativo, porque deflação acontece de verdade, e IPCA igual a zero;
   - taxa do Tesouro negativa.
   - PU base ≤ 0 na silver. *Ajuste na implementação:* o CSV do Tesouro tem 29 linhas com PU base = 0, todas de 2010, anteriores a `data_inicio`. A silver guarda o arquivo inteiro e registra AVISO; a gold, que começa em `data_inicio`, exige PU > 0 (FALHA);
-  - série sem dado novo há mais de 10 dias (diária) ou 75 dias (IPCA).
+  - série sem dado novo há mais de 10 dias (CDI, Selic e Tesouro) ou 75 dias (IPCA);
+  - `gold.tesouro_rentabilidade` toda nula, mesmo com motivo.
+- **`raise` antes das checagens:** janela do SGS sem nenhum dado; seed do Tesouro com campo obrigatório vazio; benchmark do seed sem série em `gold.benchmarks`.
+- **Tolerância no início da janela de rentabilidade** *(aprovada pelo usuário em 12/12/2026)*: o ponto usado pode estar no máximo 5 dias corridos antes do início pedido em série diária e 31 em mensal. Acima desse limite, a rentabilidade fica null com `motivo_nulo = buraco_no_inicio_da_janela`. **Motivo:** sem limite, um buraco faria "12 meses" cobrir um período maior.
 - **Não é erro:** `pu_compra = 0` no Tesouro, que significa título fora de oferta (`em_oferta = false`). `taxa_compra = 0` com `pu_compra > 0` é título à venda: acontece no Tesouro Selic, cuja taxa é o ágio sobre a Selic. *(Corrigido em 12/12/2026: antes, taxa zero também contava como fora de oferta.)*
-- **Limites das checagens** (dias sem dado, atraso) ficam em `etl/lib/dq.py`. São configuração do ETL, não regra da filosofia, por isso não vão para `gold.parametros`.
+- **Limites das checagens** (dias sem dado, atraso, tolerância) ficam em `etl/lib/dq.py`. São configuração do ETL, não regra da filosofia, por isso não vão para `gold.parametros`.
 
 ### D19. Referência dos tipos de título do Tesouro (`etl/seeds/ref_tesouro_tipos.csv`)
 - **Decisão:** o mapeamento tipo de título → `indexador`, `paga_cupom`, `benchmark`, `classe`, `emissor_segmento` e `isento_ir` fica num seed com a fonte no cabeçalho. O ETL nunca decide por título, só por tipo. Um tipo novo no CSV do Tesouro faz o ETL falhar (regra 7).
