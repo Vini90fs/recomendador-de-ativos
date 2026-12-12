@@ -112,6 +112,20 @@ def test_c_cdb_de_liquidez_diaria_e_isento_pelo_parametro_da_reserva(regras, lin
     assert "R43_VENCE_DEPOIS_DO_OBJETIVO" not in _avaliar({**cdb, "liquidez_dias": 1}, regras, com_d1)[1]
 
 
+@pytest.mark.parametrize("tipo", ["cdb", "lci", "lca", None])
+def test_c_isencao_de_liquidez_diaria_vale_para_toda_a_renda_fixa_bancaria(tipo, regras, parametros):
+    titulo = {**LCI_S1, "tipo": tipo, "vencimento_ano": 2030, "prazo_objetivo_anos": 1}
+    r, ids = _avaliar({**titulo, "liquidez_dias": 0}, regras, parametros)
+    assert "R43_VENCE_DEPOIS_DO_OBJETIVO" not in ids and r["veredito"] != "nao_recomenda"
+    assert "R43_VENCE_DEPOIS_DO_OBJETIVO" in _avaliar({**titulo, "liquidez_dias": 90}, regras, parametros)[1]
+
+
+def test_c_isencao_nao_vale_para_outras_classes(regras, parametros):
+    _, ids = _avaliar({**TESOURO_IPCA, "vencimento_ano": 2030, "prazo_objetivo_anos": 1, "liquidez_dias": 0},
+                      regras, parametros)
+    assert "R43_VENCE_DEPOIS_DO_OBJETIVO" in ids
+
+
 def test_c_reserva_continua_na_regra_propria(regras, parametros):
     _, ids = _avaliar({**TESOURO_IPCA, "vencimento_ano": 2030, "prazo_objetivo_anos": 0}, regras, parametros)
     assert "R42_RESERVA_SO_PRODUTOS_ACEITOS" in ids and "R43_VENCE_DEPOIS_DO_OBJETIVO" not in ids
