@@ -53,6 +53,13 @@ def test_erro_de_rede_recupera_na_segunda(monkeypatch):
     assert fontes.baixar("u") == b"ok"
 
 
+def test_erro_de_rede_nas_duas_tentativas_falha(monkeypatch):
+    chamadas = _simular(monkeypatch, [requests.ConnectionError("caiu"), requests.Timeout("lento")])
+    with pytest.raises(fontes.FonteIndisponivel, match="Timeout: lento"):
+        fontes.baixar("u")
+    assert len(chamadas) == fontes.TENTATIVAS
+
+
 def test_corpo_vazio_falha(monkeypatch):
     _simular(monkeypatch, [_Resp(200, b"  \n")])
     with pytest.raises(fontes.FonteIndisponivel, match="vazia"):

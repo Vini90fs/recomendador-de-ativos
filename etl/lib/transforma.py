@@ -58,6 +58,13 @@ def parse_sgs(conteudo: bytes) -> list[dict]:
     return [{"data": str(i["data"]), "valor": str(i["valor"])} for i in dados]
 
 
+def exigir_dados_na_janela(itens: list[dict], indicador: str, inicio: date, fim: date) -> list[dict]:
+    """Devolve os itens; janela sem nenhum dado levanta FormatoInesperado (a série ficaria com buraco)."""
+    if not itens:
+        raise FormatoInesperado(f"SGS {indicador}: nenhum dado na janela {inicio} a {fim}")
+    return itens
+
+
 RE_DATA_BR = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 
 

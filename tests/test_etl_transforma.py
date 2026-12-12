@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from etl.lib import dq
-from etl.lib.transforma import (FormatoInesperado, data_br, gold_benchmark_rentabilidade, gold_benchmarks,
+from etl.lib.transforma import (FormatoInesperado, data_br, exigir_dados_na_janela, gold_benchmark_rentabilidade, gold_benchmarks,
                                 gold_tesouro_historico, gold_tesouro_rentabilidade, gold_tesouro_titulos,
                                 indice_acumulado, janelas, ler_ref_tesouro, nomes_titulos, numero, parse_sgs,
                                 parse_tesouro_csv, rentabilidade, silver_indicadores, silver_tesouro)
@@ -51,6 +51,14 @@ def test_parse_sgs_ok():
 def test_parse_sgs_formato_inesperado(corpo):
     with pytest.raises(FormatoInesperado):
         parse_sgs(corpo)
+
+
+def test_janela_do_sgs_sem_dados_falha():
+    ini, fim = date(2016, 1, 1), date(2020, 12, 31)
+    with pytest.raises(FormatoInesperado, match="cdi: nenhum dado na janela 2016-01-01 a 2020-12-31"):
+        exigir_dados_na_janela(parse_sgs(b"[]"), "cdi", ini, fim)
+    itens = [{"data": "04/01/2016", "valor": "1"}]
+    assert exigir_dados_na_janela(itens, "cdi", ini, fim) == itens
 
 
 def test_data_e_numero():
@@ -256,13 +264,29 @@ def test_checar_indicadores_classifica():
     cdi.loc[3, "valor"] = 0.0
     ipca = pd.DataFrame({"indicador": "ipca", "periodicidade": "mensal",
                          "data": [date(2026, 9, 1), date(2026, 11, 1)], "valor": [-0.001, 0.003]})
-    linhas = {x["checagem"]: x for x in dq.checar_indicadores(pd.concat([cdi, ipca]), date(2026, 12, 11))}
+    linhas = {x["checagem"]: x for x in dq.checar_indicadores(pd.concat([cdi, ipca]), date(2026, 12, 11), date(2026, 11, 1))}
     assert linhas["cdi_zerado_ou_negativo"]["resultado"] == dq.FALHA
     assert linhas["ipca_negativo"]["resultado"] == dq.AVISO
     assert linhas["ipca_buracos"]["detalhe"] == "2026-10"
     assert linhas["cdi_buracos"]["resultado"] == dq.OK
     with pytest.raises(dq.QualidadeReprovada, match="cdi_zerado"):
         dq.exigir_sem_falha(list(linhas.values()))
+
+
+@pytest.mark.parametrize("periodicidade, primeiro, esperado", [
+    ("diaria", date(2016, 1, 4), dq.OK), ("diaria", date(2016, 1, 6), dq.OK), ("diaria", date(2016, 1, 7), dq.AVISO),
+    ("diaria", date(2021, 1, 4), dq.AVISO), ("mensal", date(2016, 2, 1), dq.OK), ("mensal", date(2016, 3, 1), dq.AVISO),
+])
+def test_checar_inicio_da_serie(periodicidade, primeiro, esperado):
+    s = pd.DataFrame({"indicador": ["x"], "periodicidade": [periodicidade], "data": [primeiro], "valor": [0.01]})
+    linhas = {x["checagem"]: x["resultado"] for x in dq.checar_indicadores(s, primeiro, date(2016, 1, 1))}
+    assert linhas["x_inicio"] == esperado
+
+
+@pytest.mark.parametrize("hoje, esperado", [(date(2026, 12, 20), dq.OK), (date(2026, 12, 21), dq.AVISO)])
+def test_checar_tesouro_parado(ref, hoje, esperado):
+    linhas = {x["checagem"]: x["resultado"] for x in dq.checar_tesouro_silver(_silver_exemplo(ref), hoje)}
+    assert linhas["atualizacao"] == esperado
 
 
 def test_checar_historico_pu_zero_e_duplicata_falham():

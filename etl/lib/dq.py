@@ -13,6 +13,8 @@ OK, AVISO, FALHA = "OK", "AVISO", "FALHA"
 MAX_DIAS_SEM_DADO_DIARIO = 5
 # Série diária sem dado novo há mais que isto (dias corridos) indica fonte parada.
 MAX_DIAS_ATRASO_DIARIO = 10
+# Série mensal: distância máxima (dias corridos) entre dois pontos consecutivos.
+MAX_DIAS_SEM_DADO_MENSAL = 31
 # IPCA é publicado por volta do dia 10 do mês seguinte: o último mês pode ter até ~75 dias.
 MAX_DIAS_ATRASO_MENSAL = 75
 
@@ -82,10 +84,14 @@ def checar_bronze(tabela: str, df: pd.DataFrame) -> list[dict]:
     return [contagem(tabela, df), duplicidade(tabela, df.drop(columns=["ingerido_em"], errors="ignore"), None, AVISO)]
 
 
-def checar_indicadores(df: pd.DataFrame, hoje: date, tabela: str = "silver.indicadores") -> list[dict]:
+def checar_indicadores(df: pd.DataFrame, hoje: date, data_inicio: date, tabela: str = "silver.indicadores") -> list[dict]:
     out = [contagem(tabela, df), duplicidade(tabela, df, ["indicador", "data"], FALHA)]
     for (ind, per), g in df.groupby(["indicador", "periodicidade"]):
         v = g["valor"]
+        limite = MAX_DIAS_SEM_DADO_DIARIO if per == "diaria" else MAX_DIAS_SEM_DADO_MENSAL
+        falta = (min(g["data"]) - data_inicio).days
+        out.append(linha(tabela, f"{ind}_inicio", AVISO if falta > limite else OK,
+                         f"primeiro dado {min(g['data'])}, pedido desde {data_inicio}", falta))
         if per == "diaria":
             n = int((v <= 0).sum())
             out.append(linha(tabela, f"{ind}_zerado_ou_negativo", FALHA if n else OK, f"{n} valores <= 0", n))
@@ -109,7 +115,7 @@ def checar_indicadores(df: pd.DataFrame, hoje: date, tabela: str = "silver.indic
     return out
 
 
-def checar_tesouro_silver(df: pd.DataFrame, tabela: str = "silver.tesouro_precos_taxas") -> list[dict]:
+def checar_tesouro_silver(df: pd.DataFrame, hoje: date, tabela: str = "silver.tesouro_precos_taxas") -> list[dict]:
     out = [contagem(tabela, df), duplicidade(tabela, df, ["tipo_titulo", "vencimento", "data_base"], FALHA)]
     n = int((df["pu_base"] <= 0).sum())
     antes = sorted({d.year for d in df.loc[df["pu_base"] <= 0, "data_base"]})
@@ -117,6 +123,11 @@ def checar_tesouro_silver(df: pd.DataFrame, tabela: str = "silver.tesouro_precos
                      f"{n} linhas (anos {antes}); a gold só usa o período a partir de data_inicio" if n else "0 linhas", n))
     neg = int(((df["taxa_compra"] < 0) | (df["taxa_venda"] < 0)).sum())
     out.append(linha(tabela, "taxa_negativa", AVISO if neg else OK, f"{neg} linhas com taxa < 0", neg))
+    if len(df):
+        ultima = max(df["data_base"])
+        atraso = (hoje - ultima).days
+        out.append(linha(tabela, "atualizacao", AVISO if atraso > MAX_DIAS_ATRASO_DIARIO else OK,
+                         f"última data_base {ultima} ({atraso} dias)", atraso))
     return out
 
 
