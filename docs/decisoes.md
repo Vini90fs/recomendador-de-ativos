@@ -168,7 +168,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ## Fase 3: ETL de fundos (12/12/2026)
 
-D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolhas de implementação. D27 está em aberto.
+D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolhas de implementação. D27 foi aprovada em 12/12/2026 e será implementada na Fase 4.
 
 ### D21. Quais fundos entram na base
 - **Decisão:** fundos financeiros (FIF) em funcionamento normal, não exclusivos, para público geral ou qualificado, das classes Renda Fixa, Multimercado, Ações e Cambial. Em classe com subclasses, público e exclusividade valem por subclasse, e cada subclasse é uma linha.
@@ -210,9 +210,10 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Motivo:** o informe da CVM e o SGS param em dias diferentes. Um dia a mais de CDI em 12 meses muda o resultado em cerca de 0,4%, o bastante para trocar o veredito perto do piso.
 - **Benchmark:** CDI para todas as classes de fundo. Fundo de ações contra o Ibovespa depende da Fase 4.
 
-### D27. "Instituição grande" de um fundo (proposta para a Fase 4, aguardando decisão)
+### D27. "Instituição grande" de um fundo é o administrador (aprovada pelo usuário; implementação na Fase 4)
 - **Situação:** `emissor_segmento` de fundo está nulo, e por isso nenhum fundo DI é aceito na reserva até a Fase 4. `cnpj_administrador` e `cnpj_gestor` já estão gravados.
-- **Proposta:** cruzar os 8 primeiros dígitos do CNPJ do **administrador** com o cadastro de instituições individuais do IF.data (BCB), que traz conglomerado prudencial e segmento S1 a S5. As DTVMs dos bancos grandes já aparecem lá com o segmento do conglomerado.
+- **Decisão:** cruzar os 8 primeiros dígitos do CNPJ do **administrador** com o cadastro de instituições individuais do IF.data (BCB), que traz conglomerado prudencial e segmento S1 a S5. As DTVMs dos bancos grandes já aparecem lá com o segmento do conglomerado.
 - **Por que não o gestor:** gestora não é supervisionada pelo BCB e costuma ficar fora do cadastro. Pelo gestor, 101 fundos DI com D+0 seriam S1; pelo administrador, 226.
 - **Ressalva:** cerca de 35 dos 246 fundos DI com administrador S1 têm gestora independente. A instituição grande, nesse caso, guarda e fiscaliza, mas não escolhe os ativos.
+- **Gestor:** o segmento do gestor também é gravado, e a tela mostra os dois. Se for barato, gestora independente gera "recomenda com condição".
 - **Fonte:** a API Olinda do IFDATA responde HTTP 500 em 12/12/2026. O site do IF.data publica o mesmo cadastro (`www3.bcb.gov.br/ifdata/rest/arquivos`), com dados de setembro de 2026.
