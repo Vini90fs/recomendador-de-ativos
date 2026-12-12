@@ -184,7 +184,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Descartada:** reprovar todo FIC. **Motivo:** a 4.2 quase não se aplicaria na prática, como em D1.
 
 ### D23. Fundo DI é classificado pela denominação
-- **Campos estruturados testados, em 3.070 fundos de renda fixa:** o indicador de desempenho "DI de um dia" marca 1.376 fundos que não são referenciados DI. Cruzado com a classe ANBIMA de duração baixa, ainda marca 238 errados e perde 82 certos. As subclasses não têm campo para isso.
+- **Campos estruturados testados, em 3.070 fundos de renda fixa:** o indicador de desempenho "DI de um dia" marca 346 dos 377 referenciados DI, mas também 1.351 que não são. Cruzado com a classe ANBIMA de duração baixa, ainda marca 215 errados e perde 86 certos. As subclasses não têm campo para isso.
 - **Decisão:** fundo da classe Renda Fixa com "DI" e "Referenciado/Referenciada/Ref" na denominação, em qualquer ordem, e sem "Crédito Privado". Os dois padrões ficam em `padrao_nome_fundo_di` e `padrao_nome_fundo_di_exclusao`.
 - **Por que não fere a regra 1:** o padrão procura o termo que descreve o tipo do fundo. Nenhum fundo ou instituição é citado.
 - **Na tela (Fase 6):** `classe_fundo_origem = denominacao` deve aparecer como "classificado pela denominação".
