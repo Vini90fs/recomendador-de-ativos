@@ -11,6 +11,8 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from etl.lib.dq import MAX_DIAS_SEM_DADO_DIARIO, MAX_DIAS_SEM_DADO_MENSAL
+
 
 class FormatoInesperado(ValueError):
     """A fonte respondeu, mas não no formato esperado."""
@@ -217,6 +219,8 @@ def gold_tesouro_titulos(silver: pd.DataFrame, ref: pd.DataFrame, data_inicio: d
 # ---------------------------------------------------------------- índices e rentabilidade
 
 JANELAS_MESES = (12, 24, 36)
+# Distância máxima (dias corridos) entre o início pedido da janela e o ponto usado.
+TOLERANCIA_INICIO_DIAS = {"diaria": MAX_DIAS_SEM_DADO_DIARIO, "mensal": MAX_DIAS_SEM_DADO_MENSAL}
 
 
 def indice_acumulado(serie: pd.DataFrame) -> pd.DataFrame:
@@ -235,18 +239,24 @@ def valor_em(datas: pd.Series, valores: pd.Series, alvo: date) -> tuple[date, fl
     return datas[i], float(valores[i])
 
 
-def rentabilidade(datas: pd.Series, valores: pd.Series, data_ref: date, meses: int) -> dict | None:
+def _inicio_alvo(fim: date, meses: int) -> date:
+    return (pd.Timestamp(fim) - pd.DateOffset(months=meses)).date()
+
+
+def rentabilidade(datas: pd.Series, valores: pd.Series, data_ref: date, meses: int,
+                  tolerancia_dias: int) -> dict | None:
     """Variação de `valores` (índice ou PU) em `meses` meses terminando no último ponto <= data_ref.
     A janela parte da data desse ponto (não de data_ref), para série mensal cobrir meses cheios.
-    None quando a série não cobre o início da janela."""
+    None quando a série não cobre o início da janela ou quando o ponto mais próximo antes dele está a mais
+    de `tolerancia_dias` (buraco na série: a janela seria maior que a anunciada)."""
     datas = pd.Series(list(datas)).reset_index(drop=True)
     valores = pd.Series(list(valores)).reset_index(drop=True)
     fim = valor_em(datas, valores, data_ref)
     if fim is None:
         return None
-    inicio_alvo = (pd.Timestamp(fim[0]) - pd.DateOffset(months=meses)).date()
+    inicio_alvo = _inicio_alvo(fim[0], meses)
     ini = valor_em(datas, valores, inicio_alvo)
-    if ini is None or ini[1] <= 0:
+    if ini is None or ini[1] <= 0 or (inicio_alvo - ini[0]).days > tolerancia_dias:
         return None
     return {"data_inicio": ini[0], "data_fim": fim[0], "rentabilidade": fim[1] / ini[1] - 1.0}
 
@@ -267,8 +277,9 @@ def gold_benchmark_rentabilidade(benchmarks: pd.DataFrame) -> pd.DataFrame:
     for bm, g in benchmarks.groupby("benchmark"):
         g = g.sort_values("data")
         data_ref = g["data"].iloc[-1]
+        tolerancia = TOLERANCIA_INICIO_DIAS[g["periodicidade"].iloc[0]]
         for meses in JANELAS_MESES:
-            r = rentabilidade(g["data"], g["indice_acumulado"], data_ref, meses)
+            r = rentabilidade(g["data"], g["indice_acumulado"], data_ref, meses, tolerancia)
             linhas.append({"benchmark": bm, "janela_meses": meses, "data_ref": data_ref,
                            "data_inicio": r["data_inicio"] if r else None,
                            "rentabilidade": r["rentabilidade"] if r else None})
@@ -278,7 +289,8 @@ def gold_benchmark_rentabilidade(benchmarks: pd.DataFrame) -> pd.DataFrame:
 def gold_tesouro_rentabilidade(historico: pd.DataFrame, titulos: pd.DataFrame,
                                benchmarks: pd.DataFrame) -> pd.DataFrame:
     """Rentabilidade do PU base em 12/24/36 meses por título ativo, ao lado do benchmark do indexador.
-    Null com motivo: título com fluxo intermediário (decisoes.md D17) ou histórico curto."""
+    Null com motivo: título com fluxo intermediário (decisoes.md D17), histórico curto ou buraco no
+    início da janela (decisoes.md D18)."""
     linhas = []
     hist = {k: g.sort_values("data_base") for k, g in historico.groupby("titulo")}
     bms = {k: g.sort_values("data") for k, g in benchmarks.groupby("benchmark")}
@@ -287,23 +299,26 @@ def gold_tesouro_rentabilidade(historico: pd.DataFrame, titulos: pd.DataFrame,
     if sem_serie:
         raise FormatoInesperado(f"benchmark de ref_tesouro_tipos sem série em gold.benchmarks: {sem_serie}")
     for t in ativos.itertuples():
-        h = hist.get(t.titulo)
+        h = hist[t.titulo]  # todo título ativo tem ao menos a cotação de data_ref
         bm = bms[t.benchmark] if pd.notna(t.benchmark) else None
         for meses in JANELAS_MESES:
             linha = {"titulo": t.titulo, "tipo_titulo": t.tipo_titulo, "vencimento": t.vencimento,
                      "janela_meses": meses, "data_ref": t.data_ref, "data_inicio": None,
                      "rentabilidade": None, "benchmark": t.benchmark, "rentabilidade_benchmark": None,
                      "motivo_nulo": None}
-            r = None if (t.paga_cupom or h is None) else rentabilidade(h["data_base"], h["pu_base"], t.data_ref, meses)
+            r = None if t.paga_cupom else rentabilidade(h["data_base"], h["pu_base"], t.data_ref, meses,
+                                                        TOLERANCIA_INICIO_DIAS["diaria"])
             if t.paga_cupom:
                 linha["motivo_nulo"] = "paga_cupom"
             elif r is None:
-                linha["motivo_nulo"] = "historico_insuficiente"
+                curto = h["data_base"].iloc[0] > _inicio_alvo(t.data_ref, meses)
+                linha["motivo_nulo"] = "historico_insuficiente" if curto else "buraco_no_inicio_da_janela"
             else:
                 linha["data_inicio"] = r["data_inicio"]
                 linha["rentabilidade"] = r["rentabilidade"]
             if bm is not None:
-                rb = rentabilidade(bm["data"], bm["indice_acumulado"], t.data_ref, meses)
+                rb = rentabilidade(bm["data"], bm["indice_acumulado"], t.data_ref, meses,
+                                   TOLERANCIA_INICIO_DIAS[bm["periodicidade"].iloc[0]])
                 linha["rentabilidade_benchmark"] = rb["rentabilidade"] if rb else None
             linhas.append(linha)
     return pd.DataFrame(linhas)

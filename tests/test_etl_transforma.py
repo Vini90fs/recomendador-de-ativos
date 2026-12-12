@@ -219,10 +219,41 @@ def test_indice_acumulado():
 def test_rentabilidade_janela_e_historico_curto():
     datas = pd.Series([date(2024, 12, 10), date(2025, 12, 10), date(2026, 12, 10)])
     valores = pd.Series([100.0, 110.0, 121.0])
-    r = rentabilidade(datas, valores, date(2026, 12, 10), 12)
+    r = rentabilidade(datas, valores, date(2026, 12, 10), 12, 5)
     assert r["rentabilidade"] == pytest.approx(0.10) and r["data_inicio"] == date(2025, 12, 10)
-    assert rentabilidade(datas, valores, date(2026, 12, 10), 24)["rentabilidade"] == pytest.approx(0.21)
-    assert rentabilidade(datas, valores, date(2026, 12, 10), 36) is None
+    assert rentabilidade(datas, valores, date(2026, 12, 10), 24, 5)["rentabilidade"] == pytest.approx(0.21)
+    assert rentabilidade(datas, valores, date(2026, 12, 10), 36, 5) is None
+
+
+@pytest.mark.parametrize("dia_inicio, esperado", [(5, pytest.approx(0.10)), (4, None)])
+def test_rentabilidade_tolerancia_no_inicio_da_janela(dia_inicio, esperado):
+    # alvo = 10/12/2025: ponto a 5 dias serve, a 6 dias a janela seria maior que a anunciada
+    datas = pd.Series([date(2025, 12, dia_inicio), date(2026, 12, 10)])
+    r = rentabilidade(datas, pd.Series([100.0, 110.0]), date(2026, 12, 10), 12, 5)
+    assert (r and r["rentabilidade"]) == esperado
+
+
+def test_benchmark_mensal_com_mes_faltando_no_inicio():
+    meses = [d for d in pd.date_range("2025-01-01", "2026-11-01", freq="MS").date]
+    def rent(faltando):
+        ind = pd.DataFrame({"indicador": "ipca", "periodicidade": "mensal",
+                            "data": [d for d in meses if d not in faltando], "valor": 0.01})
+        return gold_benchmark_rentabilidade(gold_benchmarks(ind, date(2016, 1, 1))).set_index("janela_meses")
+    assert pd.notna(rent([date(2025, 11, 1)]).loc[12, "rentabilidade"])  # ponto anterior a 31 dias
+    assert pd.isna(rent([date(2025, 11, 1), date(2025, 10, 1)]).loc[12, "rentabilidade"])
+
+
+def test_gold_tesouro_rentabilidade_buraco_tem_motivo_proprio(ref):
+    linhas = [f"Tesouro Prefixado;01/01/2031;{d};10,00;10,10;{pu},00;{pu},00;{pu},00"
+              for d, pu in [("10/01/2025", 500), ("10/12/2026", 700)]]
+    s = silver_tesouro(parse_tesouro_csv(_csv_td(linhas)), ref)
+    inicio = date(2016, 1, 1)
+    dias = pd.date_range("2023-01-02", "2026-12-10", freq="D").date
+    bms = gold_benchmarks(pd.DataFrame({"indicador": "cdi", "periodicidade": "diaria", "data": dias,
+                                        "valor": 0.0001}), inicio)
+    r = gold_tesouro_rentabilidade(gold_tesouro_historico(s, ref, inicio), gold_tesouro_titulos(s, ref, inicio), bms)
+    assert r["rentabilidade"].isna().all() and r["rentabilidade_benchmark"].notna().all()
+    assert list(r["motivo_nulo"]) == ["buraco_no_inicio_da_janela", "historico_insuficiente", "historico_insuficiente"]
 
 
 def test_gold_benchmarks_e_rentabilidade_mensal():
@@ -294,6 +325,40 @@ def test_checar_historico_pu_zero_e_duplicata_falham():
     res = {x["checagem"]: x["resultado"] for x in dq.checar_tesouro_historico(h)}
     assert res["pu_base_zerado_ou_negativo"] == dq.FALHA
     assert res["duplicidade_chave_titulo_data_base"] == dq.FALHA
+
+
+def test_checar_historico_buraco_so_em_um_titulo():
+    dias = list(pd.date_range("2026-01-01", "2026-01-20", freq="D").date)
+    h = pd.DataFrame({"titulo": ["A"] * 20 + ["B"] * 2, "data_base": dias + [dias[0], dias[-1]], "pu_base": 1.0})
+    res = {x["checagem"]: x for x in dq.checar_tesouro_historico(h)}
+    assert res["buracos_data_base"]["resultado"] == dq.OK  # no conjunto não aparece
+    assert res["buracos_por_titulo"]["resultado"] == dq.AVISO and res["buracos_por_titulo"]["valor"] == 1
+
+
+def _rent(**kw):
+    base = {"titulo": ["A", "B"], "rentabilidade": [0.1, None], "motivo_nulo": [None, "paga_cupom"],
+            "benchmark": ["cdi", None], "rentabilidade_benchmark": [0.1, None]}
+    return pd.DataFrame({**base, **kw})
+
+
+@pytest.mark.parametrize("df, checagem, esperado", [
+    (_rent(), "rentabilidade_nula", dq.OK),
+    (_rent(motivo_nulo=[None, None]), "rentabilidade_nula", dq.FALHA),
+    (_rent(rentabilidade=[None, None], motivo_nulo=["x", "x"]), "rentabilidade_nula", dq.AVISO),
+    (_rent(), "benchmark_ausente", dq.OK),
+    (_rent(rentabilidade_benchmark=[None, None]), "benchmark_ausente", dq.FALHA),
+    (pd.DataFrame({"titulo": ["cdi"], "rentabilidade": [None]}), "rentabilidade_nula", dq.FALHA),
+])
+def test_checar_rentabilidade(df, checagem, esperado):
+    res = {x["checagem"]: x["resultado"] for x in dq.checar_rentabilidade(df, ["titulo"], "t")}
+    assert res[checagem] == esperado
+
+
+def test_checar_benchmarks_e_tabela_vazia_falham():
+    b = pd.DataFrame({"benchmark": ["cdi", "cdi"], "data": [date(2026, 1, 2)] * 2, "indice_acumulado": [0.0, 1.0]})
+    assert {x["checagem"] for x in dq.falhas(dq.checar_benchmarks(b))} == {
+        "indice_zerado_ou_negativo", "duplicidade_chave_benchmark_data"}
+    assert [x["checagem"] for x in dq.falhas(dq.checar_benchmarks(b.iloc[0:0]))] == ["linhas"]
 
 
 def test_nomes_titulos_desambigua_mesmo_ano():

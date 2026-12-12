@@ -138,6 +138,11 @@ def checar_tesouro_historico(df: pd.DataFrame, tabela: str = "gold.tesouro_histo
     b = buracos_diarios(df["data_base"])
     out.append(linha(tabela, "buracos_data_base", AVISO if b else OK,
                      _resumo_buracos(b) if b else f"nenhum intervalo > {MAX_DIAS_SEM_DADO_DIARIO} dias", len(b)))
+    por_titulo = {t: buracos_diarios(g["data_base"]) for t, g in df.groupby("titulo")}
+    com = {t: x for t, x in por_titulo.items() if x}
+    out.append(linha(tabela, "buracos_por_titulo", AVISO if com else OK,
+                     "; ".join(f"{t}: {_resumo_buracos(x, 1)}" for t, x in list(com.items())[:5])
+                     if com else f"nenhum título com intervalo > {MAX_DIAS_SEM_DADO_DIARIO} dias", len(com)))
     return out
 
 
@@ -158,7 +163,17 @@ def checar_benchmarks(df: pd.DataFrame, tabela: str = "gold.benchmarks") -> list
 
 
 def checar_rentabilidade(df: pd.DataFrame, chave: list[str], tabela: str) -> list[dict]:
+    """Nulo só é aceito com motivo_nulo; tabela sem essa coluna (benchmark) não pode ter nulo.
+    Tudo nulo, mesmo com motivo, é AVISO. Benchmark indicado e sem rentabilidade é FALHA."""
     out = [contagem(tabela, df), duplicidade(tabela, df, chave, FALHA)]
-    nulos = int(df["rentabilidade"].isna().sum())
-    out.append(linha(tabela, "rentabilidade_nula", OK, f"{nulos} de {len(df)} nulas (ver motivo)", nulos))
+    nulo = df["rentabilidade"].isna()
+    nulos = int(nulo.sum())
+    sem_motivo = int((nulo & df["motivo_nulo"].isna()).sum()) if "motivo_nulo" in df else nulos
+    resultado = FALHA if sem_motivo else AVISO if nulos and nulos == len(df) else OK
+    out.append(linha(tabela, "rentabilidade_nula", resultado,
+                     f"{nulos} de {len(df)} nulas, {sem_motivo} sem motivo", nulos))
+    if "rentabilidade_benchmark" in df:
+        n = int((df["benchmark"].notna() & df["rentabilidade_benchmark"].isna()).sum())
+        out.append(linha(tabela, "benchmark_ausente", FALHA if n else OK,
+                         f"{n} linhas com benchmark indicado e sem rentabilidade dele", n))
     return out
