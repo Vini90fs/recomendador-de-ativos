@@ -7,6 +7,8 @@ from datetime import date
 
 import pandas as pd
 
+from src.limites import MAX_SALTO_COTA
+
 OK, AVISO, FALHA = "OK", "AVISO", "FALHA"
 
 # Série diária (dias úteis): fim de semana + feriado prolongado (Carnaval sex->qua) = 5 dias corridos.
@@ -25,7 +27,6 @@ MAX_DIAS_ATRASO_INFORME_FII = 75
 # a rentabilidade da janela fica nula. Limite de qualidade de dado, não regra da filosofia (decisoes.md D25).
 # 30% seria pouco: em 26/10/2026 o Ibovespa caiu 13,9%, a mediana dos fundos de ações caiu 16,6% e 166 fundos
 # caíram mais de 30%. Com 50%, 9 fundos daquele dia ainda ficam sem rentabilidade.
-MAX_SALTO_COTA = 0.50
 
 
 class QualidadeReprovada(RuntimeError):

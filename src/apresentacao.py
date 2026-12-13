@@ -8,8 +8,9 @@ import re
 
 import pandas as pd
 
+from src.limites import MAX_DIAS_SEM_NEGOCIO, MAX_SALTO_COTA
+
 NAO_INFORMADO = "não informado"
-MAX_SALTO = 0.5  # o mesmo corte do ETL: salto maior que isto num dia é erro de dado ou evento, não retorno
 
 ROTULOS = {
     "classe": "Classe", "tipo": "Produto", "emissor": "Emissor", "emissor_segmento": "Segmento do emissor (BCB)",
@@ -33,14 +34,14 @@ SIGLAS = {"cdb", "lci", "lca", "rdb", "lc", "lig", "coe", "cri", "cra", "etf", "
 BENCHMARKS = {"ifix_proxy": "ETF que replica o IFIX", "cdi": "CDI", "ipca": "IPCA"}
 MOTIVOS = {
     "sem_historico_de_preco": "sem histórico de preço na base",
-    "sem_negocio_recente": "sem negócio na bolsa nos últimos 30 dias",
+    "sem_negocio_recente": f"sem negócio na bolsa nos últimos {MAX_DIAS_SEM_NEGOCIO} dias",
     "historico_insuficiente": "o histórico na base é mais curto que esta janela",
     "sem_negocio_no_inicio_da_janela": "sem negócio na bolsa perto do início da janela",
-    "salto_de_preco": "o preço tem um salto de mais de 50% num dia, que pode ser erro da fonte",
+    "salto_de_preco": f"o preço tem um salto de mais de {MAX_SALTO_COTA:.0%} num dia, que pode ser erro da fonte",
     "provento_atipico": "houve um pagamento muito alto em relação ao preço, provável devolução de capital",
     "buraco_no_inicio_da_janela": "faltam cotas perto do início da janela",
     "cota_desatualizada": "o fundo parou de informar a cota",
-    "salto_de_cota": "a cota tem um salto de mais de 50% num dia, que pode ser erro da fonte",
+    "salto_de_cota": f"a cota tem um salto de mais de {MAX_SALTO_COTA:.0%} num dia, que pode ser erro da fonte",
     "sem_cotas": "a CVM não tem cotas deste fundo no período",
     "paga_cupom": "o título paga juros semestrais, e a variação do preço sozinha não mede o retorno",
     "menos_de_12_meses": "o fundo tem menos de 12 meses de histórico de preço",
@@ -257,7 +258,7 @@ def periodos(h: dict) -> dict[str, tuple]:
                for j in h["janelas"] if j.get("rentabilidade") is not None}
     p = h["pontos"]
     if not prontos and len(p) > 1 and {j["motivo_nulo"] for j in h["janelas"]} == {"historico_insuficiente"}:
-        if p["valor"].pct_change().abs().max() <= MAX_SALTO:
+        if p["valor"].pct_change().abs().max() <= MAX_SALTO_COTA:
             prontos[f"Desde {p['data'].iloc[0]:%d/%m/%Y}"] = (p["data"].iloc[0], p["data"].iloc[-1])
     return prontos
 

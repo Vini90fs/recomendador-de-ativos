@@ -13,10 +13,10 @@ from etl.lib import dq, yahoo
 from etl.lib.fundos import so_digitos
 from etl.lib.transforma import (JANELAS_MESES, TOLERANCIA_INICIO_DIAS, FormatoInesperado, _inicio_alvo, rentabilidade,
                                 valor_em)
+from src.limites import MAX_DIAS_SEM_NEGOCIO
 
 MESES_DY = 12
 # Sem negócio há mais que isto (dias corridos), o preço do Yahoo é só o último repetido.
-MAX_DIAS_SEM_NEGOCIO = 30
 # DY mensal da CVM acima disto é erro de preenchimento (há fundo com 137% num mês). Só afeta a comparação.
 MAX_DY_MES_CVM = 0.05
 # Erro de escala do Yahoo: até MAX_PREGOES_ERRO pregões com o preço multiplicado ou dividido por 10 ou mais, e depois a
