@@ -250,6 +250,41 @@ def checar_gold_fii(df: pd.DataFrame, tabela: str = "gold.fii") -> list[dict]:
     return out
 
 
+def checar_yahoo(simbolos: pd.DataFrame, tabela: str = "bronze.yahoo_simbolos") -> list[dict]:
+    out = [contagem(tabela, simbolos), duplicidade(tabela, simbolos, ["simbolo"], FALHA)]
+    bm = simbolos[(simbolos["origem"] == "benchmark") & (simbolos["resultado"] != "ok")]
+    out.append(linha(tabela, "benchmark_sem_preco", FALHA if len(bm) else OK, f"{bm['chave'].tolist()}", len(bm)))
+    fii = simbolos[simbolos["origem"] == "fii"]
+    for r in ("nao_encontrado", "sem_pregao", "falha"):
+        x = fii[fii["resultado"] == r]
+        out.append(linha(tabela, f"fii_{r}", AVISO if len(x) else OK,
+                         f"{len(x)} de {len(fii)}; ex.: {x['motivo'].iloc[0] if len(x) else ''}", len(x)))
+    return out
+
+
+def checar_mercado(precos: pd.DataFrame, dy: pd.DataFrame, hoje: date, tolerancia: float,
+                   descartados: int = 0) -> list[dict]:
+    t = "silver.fii_precos"
+    out = [contagem(t, precos), duplicidade(t, precos, ["ticker", "data"], FALHA)]
+    n = int((~(precos["fechamento"] > 0)).sum())
+    out.append(linha(t, "preco_zerado_ou_negativo", FALHA if n else OK, f"{n} linhas", n))
+    out.append(linha(t, "pregoes_com_erro_de_escala", AVISO if descartados else OK,
+                     f"{descartados} pregões descartados (D40)", descartados))
+    atraso = (hoje - max(precos["data"])).days
+    out.append(linha(t, "atualizacao", AVISO if atraso > MAX_DIAS_ATRASO_DIARIO else OK, f"último pregão há {atraso} dias", atraso))
+    t = "silver.fii_dy"
+    nulo = dy["dy_12m"].isna()
+    sem_motivo = int((nulo & dy["motivo_nulo"].isna()).sum())
+    out += [contagem(t, dy), duplicidade(t, dy, ["ticker"], FALHA),
+            linha(t, "dy_nulo", FALHA if sem_motivo or nulo.all() else AVISO if nulo.any() else OK,
+                  f"{int(nulo.sum())} de {len(dy)}: {dy['motivo_nulo'].value_counts().to_dict()}; {sem_motivo} sem motivo", int(nulo.sum()))]
+    c = dy[dy["dy_cvm"].notna()]
+    perto = int(((c["dy_patrimonial"].astype(float) - c["dy_cvm"].astype(float)).abs() <= tolerancia).sum())
+    out.append(linha(t, "dy_igual_ao_da_cvm", OK if len(c) and perto / len(c) >= 0.8 else AVISO,
+                     f"{perto} de {len(c)} comparáveis a até {tolerancia:.1%} na base patrimonial", perto))
+    return out
+
+
 # ---------------------------------------------------------------- fundos (CVM)
 
 def checar_fundos_cadastro(df: pd.DataFrame, tabela: str = "silver.fundos_cadastro") -> list[dict]:

@@ -51,6 +51,11 @@ resources:
           notebook_task:
             notebook_path: ../etl/16_bronze_cvm_fii.py
 
+        - task_key: bronze_yahoo
+          depends_on: [{task_key: bronze_b3_fundos}]
+          notebook_task:
+            notebook_path: ../etl/17_bronze_yahoo.py
+
         - task_key: silver_bcb
           depends_on: [{task_key: bronze_bcb_sgs}]
           notebook_task:
@@ -76,6 +81,11 @@ resources:
           notebook_task:
             notebook_path: ../etl/24_silver_fii.py
 
+        - task_key: silver_fii_mercado
+          depends_on: [{task_key: bronze_yahoo}, {task_key: bronze_cvm_fii}]
+          notebook_task:
+            notebook_path: ../etl/25_silver_fii_mercado.py
+
         - task_key: gold_benchmarks
           depends_on: [{task_key: silver_bcb}]
           notebook_task:
@@ -95,6 +105,11 @@ resources:
           depends_on: [{task_key: silver_emissores}]
           notebook_task:
             notebook_path: ../etl/33_gold_ref_emissores.py
+
+        - task_key: gold_benchmarks_mercado
+          depends_on: [{task_key: bronze_yahoo}]
+          notebook_task:
+            notebook_path: ../etl/34_gold_benchmarks_mercado.py
 
         - task_key: gold_regras_parametros
           depends_on: [{task_key: setup}]

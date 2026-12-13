@@ -13,15 +13,18 @@ ETAPAS = [
     "14_bronze_bcb_instituicoes",
     "15_bronze_b3_fundos",
     "16_bronze_cvm_fii",
+    "17_bronze_yahoo",
     "20_silver_bcb",
     "21_silver_tesouro",
     "22_silver_fundos",
     "23_silver_emissores",
     "24_silver_fii",
+    "25_silver_fii_mercado",
     "30_gold_benchmarks",
     "31_gold_tesouro",
     "32_gold_fundos",
     "33_gold_ref_emissores",
+    "34_gold_benchmarks_mercado",
     "39_gold_regras_parametros",
     "40_gold_fii",  # depois da 39: os cortes de FII vêm de gold.parametros
 ]

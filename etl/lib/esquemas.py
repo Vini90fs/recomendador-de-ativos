@@ -80,6 +80,16 @@ ESQUEMAS = {
         "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, tipo STRING, emissor STRING, "
         "cnpj_emissor STRING, fonte_url STRING, ingerido_em TIMESTAMP",
         "inf_trimestral_fii_ativo_AAAA.csv (CVM, informe trimestral de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.yahoo_simbolos": (
+        "simbolo STRING, origem STRING, chave STRING, resultado STRING, motivo STRING, pregoes INT, "
+        "fonte_url STRING, ingerido_em TIMESTAMP",
+        "Um símbolo pedido ao Yahoo por linha (FIIs de bronze.b3_fundos_listados e ref_benchmarks.csv), com o resultado e o motivo (D40)."),
+    "bronze.yahoo_precos": (
+        "simbolo STRING, data DATE, fechamento DOUBLE, fechamento_ajustado DOUBLE, volume DOUBLE",
+        "Pregões dos últimos 37 meses no Yahoo. fechamento já vem ajustado por desdobramento; fechamento_ajustado, também por provento."),
+    "bronze.yahoo_eventos": (
+        "simbolo STRING, data DATE, evento STRING, valor DOUBLE",
+        "Proventos (valor por cota, data ex) e desdobramentos (proporção) do Yahoo."),
     # ---------------- silver: tipado, deduplicado
     "silver.indicadores": (
         "indicador STRING, periodicidade STRING, data DATE, valor DOUBLE",
@@ -117,6 +127,17 @@ ESQUEMAS = {
     "silver.fii_inquilinos": (
         "cnpj STRING, nome_imovel STRING, setor STRING, receita_imovel DOUBLE",
         "Linhas de inquilino do último informe trimestral, sem as vagas e as do modelo em branco. A CVM não dá o nome do inquilino."),
+    "silver.fii_precos": (
+        "ticker STRING, data DATE, fechamento DOUBLE, fechamento_ajustado DOUBLE, volume DOUBLE",
+        "Pregões dos FIIs listados, sem os de erro de escala. fechamento_ajustado recalculado com os proventos (D40). Volume zero: o Yahoo repete o último preço em dia sem negócio. Chave: ticker, data."),
+    "silver.fii_proventos": (
+        "ticker STRING, data_ex DATE, valor DOUBLE",
+        "Proventos por cota pela data ex, ajustados por desdobramento. Inclui amortização e pagamento extraordinário."),
+    "silver.fii_dy": (
+        "ticker STRING, data_ref DATE, data_preco DATE, preco DOUBLE, data_ultimo_negocio DATE, proventos_12m DOUBLE, "
+        "pagamentos_12m INT, dy_12m DOUBLE, motivo_nulo STRING, comparacao_fim DATE, dy_patrimonial DOUBLE, dy_cvm DOUBLE, "
+        "comparacao_motivo STRING",
+        "dy_12m = proventos de 12 meses sobre o último preço (o da resposta). dy_patrimonial e dy_cvm só conferem a fonte, sobre a cota patrimonial (D40)."),
     # ---------------- gold: pronto para o app
     "gold.benchmarks": (
         "benchmark STRING, periodicidade STRING, data DATE, variacao DOUBLE, indice_acumulado DOUBLE",
@@ -125,6 +146,12 @@ ESQUEMAS = {
     "gold.benchmark_rentabilidade": (
         "benchmark STRING, janela_meses INT, data_ref DATE, data_inicio DATE, rentabilidade DOUBLE",
         "Rentabilidade acumulada de cada benchmark em 12/24/36 meses até o último dado."),
+    "gold.benchmarks_mercado": (
+        "benchmark STRING, periodicidade STRING, data DATE, variacao DOUBLE, indice_acumulado DOUBLE",
+        "Benchmarks de mercado (ref_benchmarks.csv), no formato de gold.benchmarks e em tabela própria, sem depender do SGS (D41)."),
+    "gold.benchmark_mercado_rentabilidade": (
+        "benchmark STRING, janela_meses INT, data_ref DATE, data_inicio DATE, rentabilidade DOUBLE",
+        "Rentabilidade dos benchmarks de mercado em 12/24/36 meses, com proventos reinvestidos (D41)."),
     "gold.tesouro_titulos": (
         "titulo STRING, tipo_titulo STRING, tipo STRING, classe STRING, emissor STRING, emissor_segmento STRING, "
         "isento_ir BOOLEAN, indexador STRING, vencimento DATE, vencimento_ano INT, data_ref DATE, "

@@ -1,0 +1,7 @@
+# Referência: símbolo de mercado usado para baixar cada benchmark que não vem do Banco Central.
+# Fonte dos preços: Yahoo Finance (chart v8, não é API oficial), símbolo conferido em 12/12/2026.
+# ifix_proxy: ETF que replica o IFIX, o índice de FIIs da B3. O Yahoo não tem histórico do próprio IFIX. O ETF não distribui
+#   proventos (reinveste), então a variação da cota já é retorno total, menos a taxa do ETF (docs/decisoes.md D41).
+# Este arquivo só diz com o que comparar. Nenhuma regra do motor o lê, e nenhum símbolo daqui pode aparecer no código.
+benchmark,simbolo,classe,descricao
+ifix_proxy,XFIX11.SA,fii,ETF que replica o IFIX

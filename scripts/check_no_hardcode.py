@@ -30,6 +30,8 @@ REF_PERMITIDO = {
     "ref_emissores_aliases.csv": {"nome de instituicao"},  # apelido -> CNPJ; o segmento vem do BCB
     "ref_benchmarks.csv": {"ticker", "ticker Yahoo"},       # símbolo do índice ou ETF de comparação
 }
+# Símbolos de benchmark: só neste seed. O código não pode citar nem a raiz deles (ex.: montando o símbolo em partes).
+SEED_BENCHMARKS = "etl/seeds/ref_benchmarks.csv"
 COLUNAS_PROIBIDAS_REF = {"veredito", "efeito", "recomenda", "recomendado", "nao_recomenda", "aprovado",
                          "reprovado", "alternativa", "objetivo", "ticker", "tipo_fii"}
 # Só no seed de apelidos: o porte não pode ser digitado à mão.
@@ -46,7 +48,8 @@ TICKER_QUALQUER = re.compile(r"\b[a-z]{4}(?:3|4|5|6|7|8|11|3[1-59])\b", re.IGNOR
 PERMITIDOS = {"http2", "http3", "html4", "html5", "uuid1", "uuid3", "uuid4", "uuid5",
               "base16", "base32", "base64", "base85", "utf8", "utf16", "utf32",
               "sha1", "sha256", "sha512", "ipv4", "ipv6"}
-YAHOO = re.compile(r"""(["']\^[A-Z]{3,}[0-9]*["']|\b[A-Z]{4}[0-9]{1,2}\.SA\b)""", re.IGNORECASE)
+# "%5E" é o "^" dentro de uma URL.
+YAHOO = re.compile(r"""(["']\^[A-Z]{3,}[0-9]*["']|%5E[A-Z]{3,}[0-9]*|\b[A-Z]{4}[0-9]{1,2}\.SA\b)""", re.IGNORECASE)
 TITULO_COM_ANO = re.compile(r"tesouro[^\"'\n,;]{0,25}\b(?:19|20)[0-9]{2}\b", re.IGNORECASE)
 CNPJ = re.compile(r"\b[0-9]{2}\.[0-9]{3}\.[0-9]{3}/[0-9]{4}-[0-9]{2}\b|\b[0-9]{14}\b")
 # Nomes de bancos, gestoras e corretoras. Nomes que também são palavras comuns
@@ -115,6 +118,25 @@ def verificar_seed_ref(caminho: Path) -> list[tuple[str, int, str]]:
     return achados
 
 
+def raizes_de_benchmark(root: Path) -> set[str]:
+    """Letras de cada símbolo de ref_benchmarks.csv, sem "^", dígitos e sufixo de bolsa."""
+    caminho = root / SEED_BENCHMARKS
+    if not caminho.is_file():
+        return set()
+    linhas = [x for x in caminho.read_text(encoding="utf-8-sig").splitlines() if x.strip() and not x.startswith("#")]
+    raizes = {re.sub(r"[^A-Z].*$", "", (r.get("simbolo") or "").strip().upper().lstrip("^")) for r in csv.DictReader(linhas)}
+    return {r for r in raizes if len(r) >= 4}
+
+
+def citacoes_de_benchmark(caminho: Path, raizes: set[str]) -> list[tuple[str, int, str]]:
+    if not raizes:
+        return []
+    regex = re.compile("|".join(sorted(raizes)), re.IGNORECASE)
+    return [("simbolo de benchmark fora do seed", n, m.group(0))
+            for n, linha in enumerate(caminho.read_text(encoding="utf-8", errors="replace").splitlines(), start=1)
+            for m in regex.finditer(linha)]
+
+
 def coletar_arquivos(root: Path) -> tuple[list[Path], list[str]]:
     """Devolve (arquivos a verificar, erros de configuração)."""
     erros, arquivos = [], []
@@ -140,8 +162,9 @@ def main(root: Path = ROOT) -> int:
     if not any(next(root.glob(p), None) for p in SEEDS_GLOBS):
         print("AVISO: nenhum seed de regras/parametros em etl/seeds/ (esperado só antes da Fase 1)")
     falhou = bool(erros)
+    raizes = raizes_de_benchmark(root)
     for arq in arquivos:
-        for categoria, n, val in verificar_arquivo(arq):
+        for categoria, n, val in verificar_arquivo(arq) + citacoes_de_benchmark(arq, raizes):
             print(f"FALHA [{categoria}] {arq.relative_to(root).as_posix()}:{n}: {val}")
             falhou = True
     refs = sorted(root.glob(REF_GLOB))

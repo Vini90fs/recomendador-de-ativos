@@ -6,12 +6,18 @@
 
 # COMMAND ----------
 
+import csv
+import os
 import time
 
 import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; etl-smoke-test/0.1)"}
 AMOSTRA_BYTES = 64 * 1024
+
+# Símbolo de benchmark nunca fica no código: vem do seed.
+with open(os.path.join(os.getcwd(), "seeds", "ref_benchmarks.csv"), encoding="utf-8") as f:
+    SIMBOLO = next(csv.DictReader(x for x in f if not x.startswith("#")))["simbolo"]
 
 FONTES = [
     ("SGS BCB (CDI, série 12)",
@@ -23,8 +29,8 @@ FONTES = [
      "https://dados.cvm.gov.br/dados/FI/CAD/DADOS/cad_fi.csv"),
     ("CVM (índice informe diário)",
      "https://dados.cvm.gov.br/dados/FI/DOC/INF_DIARIO/DADOS/"),
-    ("Yahoo Finance (índice Ibovespa)",
-     "https://query1.finance.yahoo.com/v8/finance/chart/%5EBVSP?range=5d&interval=1d"),
+    ("Yahoo Finance (benchmark do seed)",
+     f"https://query1.finance.yahoo.com/v8/finance/chart/{SIMBOLO}?range=5d&interval=1d"),
 ]
 
 # COMMAND ----------

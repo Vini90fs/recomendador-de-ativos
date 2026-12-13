@@ -115,6 +115,15 @@ def test_reprova_seed_de_referencia_com_lista_de_ativos_ou_julgamento(tmp_path, 
     assert codigo == 1, saida
 
 
+@pytest.mark.parametrize("arquivo, conteudo", [
+    ("etl/lib/m.py", 'BENCHMARK = "XFIX11.SA"'), ("etl/17_b.py", 's = "XFIX" + sufixo'), ("src/data/m.py", "# compara com o xfix"),
+    ("resources/job.yml", "default: XFIX\n"), ("app/m.py", 'u = "https://x/chart/%5EBVSP?range=5d"')])
+def test_simbolo_de_benchmark_so_no_seed(tmp_path, capsys, arquivo, conteudo):
+    seed = {"etl/seeds/ref_benchmarks.csv": "# fonte\nbenchmark,simbolo\nproxy,XFIX11.SA\n"}
+    codigo, saida = _rodar(tmp_path, {**seed, arquivo: conteudo}, capsys)
+    assert codigo == 1 and arquivo in saida, saida
+
+
 def test_cobre_resources(tmp_path, capsys):
     codigo, _ = _rodar(tmp_path, {"resources/job.yml": "nome: HGLG11\n"}, capsys)
     assert codigo == 1
