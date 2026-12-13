@@ -138,3 +138,13 @@ def test_falha_no_historico_e_na_auditoria_mantem_o_veredito(tela):
     tela.extras.update(historico=None, historico_falhou=True, auditada=False)
     t = analisar_na_tela(tela, "ABCD11")
     assert t.success and "Não consegui consultar o histórico" in textos(t) and "não foi registrada" in textos(t)
+
+
+def test_falha_ao_montar_a_tela_vira_frase(monkeypatch):
+    import app.tela
+
+    def falha():
+        raise ImportError("caminho secreto")
+    monkeypatch.setattr(app.tela, "mostrar", falha)
+    t = AppTest.from_file(APP, default_timeout=60).run()
+    assert not t.exception and "não conseguiu abrir" in t.error[0].value and "secreto" not in textos(t)
