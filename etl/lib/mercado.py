@@ -205,14 +205,15 @@ def com_mercado(fii: pd.DataFrame, dy: pd.DataFrame, parametros: dict) -> pd.Dat
     return f.where(f.notna(), None)
 
 
-def _proventos_atipicos(p: pd.DataFrame) -> pd.Series:
-    """Datas em que o provento passou de metade do preço: devolução de capital ou erro. Reinvesti-lo inventa retorno."""
+def _proventos_atipicos(p: pd.DataFrame, maximo: float) -> pd.Series:
+    """Datas em que o provento passou da fração `maximo` do preço: devolução de capital ou erro. Reinvesti-lo inventa retorno."""
     fator = p["fechamento_ajustado"].astype(float) / p["fechamento"].astype(float)
     resta = (fator.shift() / fator).iloc[1:]  # 1 - provento / preço da véspera; ajuste nulo também conta
-    return p["data"].iloc[1:][~(resta >= 1 - dq.MAX_SALTO_COTA)]
+    return p["data"].iloc[1:][~(resta >= 1 - maximo)]
 
 
-def rentabilidade_fiis(tickers: list[str], precos: pd.DataFrame, benchmark: str, serie: pd.DataFrame) -> pd.DataFrame:
+def rentabilidade_fiis(tickers: list[str], precos: pd.DataFrame, benchmark: str, serie: pd.DataFrame,
+                       parametros: dict) -> pd.DataFrame:
     """12/24/36 meses por fundo, com proventos reinvestidos, e o benchmark entre as mesmas datas (D42).
 
     precos: silver.fii_precos. serie: linhas de gold.benchmarks_mercado do benchmark. Só conta pregão com negócio:
@@ -227,7 +228,7 @@ def rentabilidade_fiis(tickers: list[str], precos: pd.DataFrame, benchmark: str,
         fim = p["data"].iloc[-1] if p is not None else None
         parado = fim is None or (fim_base - fim).days > MAX_DIAS_SEM_NEGOCIO
         saltos = p.loc[p["fechamento"].pct_change().abs() > dq.MAX_SALTO_COTA, "data"] if p is not None else None
-        atipicos = _proventos_atipicos(p) if p is not None else None
+        atipicos = _proventos_atipicos(p, parametros["fii_max_provento_sobre_preco"]) if p is not None else None
         for meses in JANELAS_MESES:
             linha = {**dict.fromkeys(RENTABILIDADE_FII), "ticker": t, "janela_meses": meses, "data_ref": fim}
             linhas.append(linha)

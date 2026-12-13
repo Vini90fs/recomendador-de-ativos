@@ -303,7 +303,7 @@ def test_dy_alto_nao_muda_o_veredito(tipo):
     assert (com["veredito"], com["regras_disparadas"], com["alternativa"]) == (sem["veredito"], sem["regras_disparadas"], sem["alternativa"])
 
 
-def _rent(inicio="2023-11-13", fim="2026-12-11", edita=None):
+def _rent(inicio="2023-11-13", fim="2026-12-11", edita=None, **parametros):
     def serie(i, f, taxa):
         dias = [d.date() for d in pd.bdate_range(i, f)]
         return pd.DataFrame({"data": dias, "v": [100 * (1 + taxa) ** ((d - date(2023, 11, 13)).days / 365) for d in dias]})
@@ -314,7 +314,7 @@ def _rent(inicio="2023-11-13", fim="2026-12-11", edita=None):
     outro = pd.DataFrame([["OUTR11", date(2026, 12, 11), 1.0, 1.0, 1.0]], columns=p.columns)
     b = serie("2023-11-13", "2026-12-11", 0.05)
     bm = pd.DataFrame({"data": b["data"], "indice_acumulado": b["v"]})
-    r = mercado.rentabilidade_fiis(["TEST11", "SEMP11"], pd.concat([p, outro], ignore_index=True), "proxy", bm)
+    r = mercado.rentabilidade_fiis(["TEST11", "SEMP11"], pd.concat([p, outro], ignore_index=True), "proxy", bm, {**_motor()[1], **parametros})
     assert list(r.columns) == mercado.RENTABILIDADE_FII and len(r) == 6
     return r.set_index(["ticker", "janela_meses"])
 
@@ -356,6 +356,12 @@ def _ajuste_antes(dia, fator):
     def edita(p):
         p.loc[p["data"] < dia, "fechamento_ajustado"] *= fator
     return edita
+
+
+def test_limite_do_provento_atipico_vem_dos_parametros():
+    k = {"edita": _ajuste_antes(date(2024, 6, 3), 0.6)}  # provento de 40% do preço
+    assert _rent(**k).loc[("TEST11", 36), "motivo_nulo"] is None
+    assert _rent(**k, fii_max_provento_sobre_preco=0.3).loc[("TEST11", 36), "motivo_nulo"] == "provento_atipico"
 
 
 @pytest.mark.parametrize("k, motivos", [

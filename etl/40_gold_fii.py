@@ -30,7 +30,7 @@ ref = ler_ref_benchmarks(os.path.join(RAIZ, "etl", "seeds", "ref_benchmarks.csv"
 benchmark = ref.loc[ref["classe"] == "fii", "benchmark"].item()  # exatamente um benchmark de FII
 serie = ler(spark, "gold.benchmarks_mercado")
 rentab = rentabilidade_fiis(fii["ticker"].tolist(), ler(spark, "silver.fii_precos"), benchmark,
-                            serie[serie["benchmark"] == benchmark])
+                            serie[serie["benchmark"] == benchmark], parametros)
 
 registrar_dq(spark, dq.checar_gold_fii(fii) + dq.checar_dy_do_gold(fii)
              + dq.checar_rentabilidade(rentab, ["ticker", "janela_meses"], "gold.fii_rentabilidade"))
