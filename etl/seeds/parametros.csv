@@ -46,3 +46,11 @@ tolerancia_vencimento_objetivo_anos,0,int,Quantos anos o vencimento pode passar 
 classes_fundo_renda_variavel,"[""acoes""]",json,Classes de fundo tratadas como renda variável nos bloqueios da 4.1
 tipos_fii_fundo_de_fundos,"[""fundo_de_fundos""]",json,Tipos de FII tratados como fundo de fundos (4.4 por analogia). Lista vazia desliga a regra
 tipos_fii_sem_predominancia,"[""hibrido""]",json,"Tipos de FII em que nenhum ativo predomina: recebem condição, como o tipo ausente (4.5)"
+fii_corte_tipo_predominante,0.50,float,Fração mínima do total investido para um grupo de ativos definir o tipo do FII (decisoes.md D38). Usado pelo ETL de FII
+fii_corte_imoveis_rurais,0.50,float,Acima desta fração de imóveis rurais o FII é tratado como de maioria rural (decisoes.md D35). Usado pelo ETL de FII
+padrao_nome_fiagro,\bFIAGRO\b,str,"Termo regulatório, na denominação normalizada, que confirma um fundo de agro (Lei 14.130/2021). Usado pelo ETL de FII"
+padrao_imovel_rural,\b(FAZENDAS?|FAZ|SITIO|SILOS?|IMOVE(L|IS) RURA(L|IS))\b,str,Termos que marcam um imóvel como rural no nome normalizado (decisoes.md D35). Usado pelo ETL de FII
+padrao_endereco_rural,\b(ZONA|AREA) RURAL\b,str,Termos que marcam um imóvel como rural no endereço normalizado (decisoes.md D35). Usado pelo ETL de FII
+fii_min_fundos_na_carteira,10,int,Mínimo de FIIs diferentes na carteira para o fundo contar como fundo de fundos (decisoes.md D38). Usado pelo ETL de FII
+fii_min_receita_inquilino_unico,0.90,float,Fração mínima da receita do imóvel para uma linha só valer como inquilino único (decisoes.md D39). Usado pelo ETL de FII
+fii_max_vacancia_confiavel,0.50,float,"Vacância acima disto fica nula, porque parte dos fundos preenche o campo ao contrário (decisoes.md D39). Usado pelo ETL de FII"

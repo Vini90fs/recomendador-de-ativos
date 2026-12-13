@@ -43,6 +43,43 @@ ESQUEMAS = {
         "cnpj_raiz STRING, ano_mes STRING, nome STRING, tipo_instituicao STRING, segmento STRING, "
         "cod_conglomerado STRING, situacao STRING, fonte_url STRING, ingerido_em TIMESTAMP",
         "IfDataCadastro (API Olinda do BCB), trimestre mais recente publicado: colunas usadas, valores como vieram."),
+    "bronze.b3_fundos_listados": (
+        "categoria STRING, id_b3 STRING, sigla STRING, ticker STRING, cnpj STRING, nome STRING, nome_pregao "
+        "STRING, classificacao STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "Fundos listados na B3 (FII, Fiagro, FI-Infra), como vieram do serviço da página de fundos listados (D37)."),
+    "bronze.cvm_fii_mensal_geral": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, nome_fundo_classe STRING, "
+        "data_funcionamento STRING, publico_alvo STRING, codigo_isin STRING, segmento_atuacao STRING, tipo_gestao "
+        "STRING, nome_administrador STRING, cnpj_administrador STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "inf_mensal_fii_geral_AAAA.csv (CVM, informe mensal de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.cvm_fii_mensal_complemento": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, total_numero_cotistas STRING, "
+        "patrimonio_liquido STRING, cotas_emitidas STRING, valor_patrimonial_cotas STRING, "
+        "percentual_dividend_yield_mes STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "inf_mensal_fii_complemento_AAAA.csv (CVM, informe mensal de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.cvm_fii_mensal_ativo": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, total_investido STRING, "
+        "imoveis_renda_acabados STRING, terrenos STRING, imoveis_renda_construcao STRING, imoveis_venda_construcao "
+        "STRING, cri STRING, cri_cra STRING, letras_hipotecarias STRING, lci STRING, lci_lca STRING, lig STRING, "
+        "debentures STRING, cedulas_debentures STRING, fii STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "inf_mensal_fii_ativo_passivo_AAAA.csv (CVM, informe mensal de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.cvm_fii_trimestral_geral": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "inf_trimestral_fii_geral_AAAA.csv (CVM, informe trimestral de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.cvm_fii_trimestral_imovel": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, classe STRING, nome_imovel STRING, "
+        "endereco STRING, area STRING, outras_caracteristicas_relevantes STRING, percentual_vacancia STRING, "
+        "fonte_url STRING, ingerido_em TIMESTAMP",
+        "inf_trimestral_fii_imovel_AAAA.csv (CVM, informe trimestral de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.cvm_fii_trimestral_inquilino": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, nome_imovel STRING, setor_atuacao "
+        "STRING, percentual_receita_imovel STRING, percentual_receitas_fii STRING, fonte_url STRING, ingerido_em "
+        "TIMESTAMP",
+        "inf_trimestral_fii_imovel_renda_acabado_inquilino_AAAA.csv (CVM, informe trimestral de FII), ano corrente e anterior: colunas usadas, como vieram."),
+    "bronze.cvm_fii_trimestral_ativo": (
+        "cnpj_fundo_classe STRING, data_referencia STRING, versao STRING, tipo STRING, emissor STRING, "
+        "cnpj_emissor STRING, fonte_url STRING, ingerido_em TIMESTAMP",
+        "inf_trimestral_fii_ativo_AAAA.csv (CVM, informe trimestral de FII), ano corrente e anterior: colunas usadas, como vieram."),
     # ---------------- silver: tipado, deduplicado
     "silver.indicadores": (
         "indicador STRING, periodicidade STRING, data DATE, valor DOUBLE",
@@ -67,6 +104,19 @@ ESQUEMAS = {
         "cnpj_raiz STRING, nome STRING, nome_busca STRING, emissor_segmento STRING, tipo_instituicao STRING, "
         "cod_conglomerado STRING, ano_mes STRING",
         "Instituições ativas no BCB com o segmento prudencial (S1 a S5; nulo quando o BCB não informa). Chave: cnpj_raiz."),
+    "silver.fii": (
+        "ticker STRING, cnpj STRING, nome STRING, nome_cvm STRING, categoria_b3 STRING, classificacao_b3 STRING, "
+        "pct_tijolo DOUBLE, pct_desenvolvimento DOUBLE, pct_papel DOUBLE, pct_cotas_fii DOUBLE, fiis_na_carteira "
+        "INT, segmento_cvm STRING, publico_alvo STRING, administrador STRING, cotistas DOUBLE, patrimonio DOUBLE, "
+        "valor_patrimonial_cota DOUBLE, data_funcionamento DATE, data_informe_mensal DATE, data_informe_trimestral "
+        "DATE",
+        "Um fundo listado na B3 por linha, com o último informe da CVM. pct_*: fração do total investido. Chave: ticker."),
+    "silver.fii_imoveis": (
+        "cnpj STRING, nome_imovel STRING, endereco STRING, uf STRING, area DOUBLE, vacancia DOUBLE",
+        "Imóveis de renda prontos do último informe trimestral. uf nula = endereço ilegível."),
+    "silver.fii_inquilinos": (
+        "cnpj STRING, nome_imovel STRING, setor STRING, receita_imovel DOUBLE",
+        "Linhas de inquilino do último informe trimestral, sem as vagas e as do modelo em branco. A CVM não dá o nome do inquilino."),
     # ---------------- gold: pronto para o app
     "gold.benchmarks": (
         "benchmark STRING, periodicidade STRING, data DATE, variacao DOUBLE, indice_acumulado DOUBLE",
@@ -106,6 +156,14 @@ ESQUEMAS = {
         "fundo_id STRING, janela_meses INT, data_ref DATE, data_inicio DATE, rentabilidade DOUBLE, benchmark "
         "STRING, rentabilidade_benchmark DOUBLE, pct_benchmark DOUBLE, motivo_nulo STRING",
         "Rentabilidade em 12/24/36 meses e % do CDI entre as mesmas datas (D26). Null com motivo_nulo = sem_cotas, cota_desatualizada, historico_insuficiente, buraco_no_inicio_da_janela ou salto_de_cota."),
+    "gold.fii": (
+        "ticker STRING, cnpj STRING, nome STRING, nome_busca STRING, classe STRING, tipo_fii STRING, tipo_motivo "
+        "STRING, categoria_b3 STRING, classificacao_b3 STRING, pct_tijolo DOUBLE, pct_desenvolvimento DOUBLE, "
+        "pct_papel DOUBLE, pct_cotas_fii DOUBLE, fiis_na_carteira INT, n_imoveis INT, n_inquilinos INT, n_regioes "
+        "INT, ufs_lidas INT, imoveis_sem_uf INT, pct_imoveis_rurais DOUBLE, vacancia DOUBLE, segmento_cvm STRING, "
+        "publico_alvo STRING, administrador STRING, cotistas DOUBLE, patrimonio DOUBLE, valor_patrimonial_cota "
+        "DOUBLE, data_funcionamento DATE, data_informe_mensal DATE, data_informe_trimestral DATE",
+        "Um FII, Fiagro ou FI-Infra listado por linha, com as características do motor. tipo_motivo: de onde veio o tipo (D35, D38). n_inquilinos é aproximação; n_regioes conta as UFs lidas (D39). Chave: ticker."),
     "gold.ref_emissores": (
         "cnpj_raiz STRING, nome STRING, nome_busca STRING, aliases STRING, emissor_segmento STRING, "
         "tipo_instituicao STRING, cod_conglomerado STRING, ano_mes STRING",

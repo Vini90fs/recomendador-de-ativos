@@ -19,6 +19,8 @@ MAX_DIAS_SEM_DADO_MENSAL = 31
 MAX_DIAS_ATRASO_MENSAL = 75
 # Cadastro de instituições do BCB: trimestral, publicado com alguns meses de atraso.
 MAX_DIAS_ATRASO_CADASTRO_BCB = 270
+# Informe mensal de FII: o do mês sai até o dia 15 do mês seguinte.
+MAX_DIAS_ATRASO_INFORME_FII = 75
 # Fundo: variação acima disto entre duas cotas seguidas é tratada como desdobramento, amortização ou erro, e
 # a rentabilidade da janela fica nula. Limite de qualidade de dado, não regra da filosofia (decisoes.md D25).
 # 30% seria pouco: em 26/10/2026 o Ibovespa caiu 13,9%, a mediana dos fundos de ações caiu 16,6% e 166 fundos
@@ -207,6 +209,45 @@ def checar_ref_emissores(ref: pd.DataFrame, aliases: pd.DataFrame, tabela: str =
     return [contagem(tabela, ref), duplicidade(tabela, ref, ["cnpj_raiz"], FALHA),
             linha(tabela, "apelido_fora_do_cadastro", FALHA if orfaos else OK,
                   f"{len(orfaos)} de {len(aliases)} apelidos: {orfaos[:5]}", len(orfaos))]
+
+
+# ---------------------------------------------------------------- FII (B3 e CVM)
+
+def checar_silver_fii(silver: dict[str, pd.DataFrame], hoje: date, tabela: str = "silver.fii") -> list[dict]:
+    df, im = silver["fii"], silver["imoveis"]
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["ticker"], FALHA), duplicidade(tabela, df, ["cnpj"], FALHA),
+           contagem("silver.fii_imoveis", im), contagem("silver.fii_inquilinos", silver["inquilinos"])]
+    fiis = df[df["categoria_b3"] == "FII"]
+    for col in ("data_informe_mensal", "data_informe_trimestral", "pct_tijolo", "fiis_na_carteira"):
+        n = int(fiis[col].isna().sum())
+        out.append(linha(tabela, f"{col}_sem_dado", FALHA if n == len(fiis) else AVISO if n else OK,
+                         f"{n} de {len(fiis)} FIIs", n))
+    datas = df["data_informe_mensal"].dropna()
+    dias = (hoje - max(datas)).days if len(datas) else None
+    out.append(linha(tabela, "atualizacao", FALHA if dias is None else AVISO if dias > MAX_DIAS_ATRASO_INFORME_FII else OK,
+                     f"último informe mensal há {dias} dias", dias))
+    n = int(im["uf"].isna().sum())
+    out.append(linha("silver.fii_imoveis", "uf_ilegivel", FALHA if n == len(im) else AVISO if n else OK,
+                     f"{n} de {len(im)} imóveis", n))
+    return out
+
+
+def checar_gold_fii(df: pd.DataFrame, tabela: str = "gold.fii") -> list[dict]:
+    out = [contagem(tabela, df), duplicidade(tabela, df, ["ticker"], FALHA)]
+    for tipo in ("tijolo", "papel", "fundo_de_fundos", "desenvolvimento", "agro", "infraestrutura"):
+        n = int((df["tipo_fii"] == tipo).sum())
+        out.append(linha(tabela, f"tipo_{tipo}", OK if n else FALHA, f"{n} fundos", n))
+    n = int((df["tipo_fii"] == "hibrido").sum())
+    out.append(linha(tabela, "tipo_hibrido", OK, f"{n} fundos", n))
+    nulos = df[df["tipo_fii"].isna()]
+    out.append(linha(tabela, "tipo_sem_dado", AVISO if len(nulos) else OK,
+                     f"{len(nulos)} de {len(df)}: {nulos['tipo_motivo'].value_counts().to_dict()}", len(nulos)))
+    tijolo = df[df["tipo_fii"] == "tijolo"]
+    for col in ("n_imoveis", "n_inquilinos", "n_regioes"):
+        n = int(tijolo[col].isna().sum())
+        out.append(linha(tabela, f"{col}_sem_dado", FALHA if n == len(tijolo) else AVISO if n else OK,
+                         f"{n} de {len(tijolo)} FIIs de tijolo", n))
+    return out
 
 
 # ---------------------------------------------------------------- fundos (CVM)

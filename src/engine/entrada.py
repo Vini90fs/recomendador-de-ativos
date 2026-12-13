@@ -12,8 +12,8 @@ import math
 
 CAMPOS_TEXTO = ("classe", "tipo", "emissor", "emissor_segmento", "gestor_segmento", "indexador", "setor", "tipo_fii",
                 "classe_fundo", "publico_alvo", "fonte_dados", "perfil_investidor")
-CAMPOS_REAIS = ("taxa", "percentual_cdi", "rentab_vs_cdi_12m", "historico_anos")
-CAMPOS_INTEIROS = ("vencimento_ano", "liquidez_dias", "n_imoveis", "n_inquilinos", "n_regioes",
+CAMPOS_REAIS = ("taxa", "percentual_cdi", "rentab_vs_cdi_12m", "historico_anos", "pct_cotas_fii")
+CAMPOS_INTEIROS = ("vencimento_ano", "liquidez_dias", "n_imoveis", "n_inquilinos", "n_regioes", "fiis_na_carteira",
                    "prazo_objetivo_anos")
 CAMPOS_BOOLEANOS = ("isento_ir", "eh_fic")
 
