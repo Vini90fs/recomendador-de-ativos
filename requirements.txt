@@ -1,4 +1,5 @@
 databricks-sql-connector>=3.4,<5
+databricks-sdk>=0.175,<1
 streamlit>=1.38
 plotly>=5.22
 pandas>=2.2

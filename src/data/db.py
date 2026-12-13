@@ -6,22 +6,34 @@ from typing import Any
 
 import pandas as pd
 from databricks import sql
+from databricks.sdk.core import Config, oauth_service_principal
 from dotenv import load_dotenv
 
 load_dotenv()
 
-_REQUIRED = ("DATABRICKS_SERVER_HOSTNAME", "DATABRICKS_HTTP_PATH", "DATABRICKS_TOKEN")
+_ENDERECO = ("DATABRICKS_SERVER_HOSTNAME", "DATABRICKS_HTTP_PATH")
+_APP = ("DATABRICKS_CLIENT_ID", "DATABRICKS_CLIENT_SECRET")
+_TOKEN = "DATABRICKS_TOKEN"
 
 
-def _config() -> dict[str, str]:
-    missing = [k for k in _REQUIRED if not os.getenv(k)]
-    if missing:
-        raise RuntimeError(f"Variáveis ausentes no ambiente: {', '.join(missing)}")
-    return {
-        "server_hostname": os.environ["DATABRICKS_SERVER_HOSTNAME"],
-        "http_path": os.environ["DATABRICKS_HTTP_PATH"],
-        "access_token": os.environ["DATABRICKS_TOKEN"],
-    }
+def _config() -> dict[str, Any]:
+    """Com DATABRICKS_CLIENT_ID e _SECRET, entra como o service principal do app; sem eles, com o token do .env."""
+    do_app = any(os.getenv(k) for k in _APP)
+    faltam = [k for k in (*_ENDERECO, *(_APP if do_app else (_TOKEN,))) if not os.getenv(k)]
+    if faltam:
+        raise RuntimeError(f"Variáveis ausentes no ambiente: {', '.join(faltam)}")
+    host = os.environ["DATABRICKS_SERVER_HOSTNAME"].removeprefix("https://").rstrip("/")
+    config: dict[str, Any] = {"server_hostname": host, "http_path": os.environ["DATABRICKS_HTTP_PATH"]}
+    if not do_app:
+        return {**config, "access_token": os.environ[_TOKEN]}
+
+    def credencial():
+        # auth_type explícito: sem ele, o SDK recusa quando também há DATABRICKS_TOKEN no ambiente.
+        return oauth_service_principal(Config(
+            host=f"https://{host}", client_id=os.environ[_APP[0]], client_secret=os.environ[_APP[1]],
+            auth_type="oauth-m2m", scopes=["sql"]))
+
+    return {**config, "credentials_provider": credencial}
 
 
 def query(statement: str, params: dict[str, Any] | None = None) -> pd.DataFrame:

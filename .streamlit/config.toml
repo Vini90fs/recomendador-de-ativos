@@ -1,0 +1,3 @@
+[client]
+# Detalhe de erro só no log do servidor, nunca na tela.
+showErrorDetails = "none"
