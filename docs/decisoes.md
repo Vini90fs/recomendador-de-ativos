@@ -265,8 +265,9 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Agro, e portanto reprovado:** denominação com o termo regulatório "Fiagro" **e** maioria de imóveis rurais. "Fiagro" é o nome legal da categoria (Fundo de Investimento nas Cadeias Produtivas Agroindustriais, Lei 14.130/2021).
 - **Meio-termo:** maioria de imóveis rurais sem "Fiagro" na denominação deixa `tipo_fii` nulo. O FII recebe "recomenda com condição", com o aviso de conferir se é de agro (`R45_TIPO_NAO_DEFINIDO`).
 - **Por que o meio-termo:** no informe de 2026, só 6 dos 1.456 FIIs têm "Fiagro" no nome, e só 1 deles está em bolsa. Sem ele, FIIs de fazendas e silos que passam no multi-multi-multi sairiam "recomenda" como tijolo.
+- **Ampliada em 12/12/2026 (aprovada pelo usuário):** a categoria do cadastro da B3 (D37) também define o tipo. Fiagro listado é `agro` (51 fundos com ticker, não recomenda) e FI-Infra listado é `infraestrutura` (39, recomenda com condição), sem exigir imóveis rurais. É classificação oficial, não leitura do nome, e cobre fundos que não entregam o informe de FII à CVM.
 - **Nome comercial nunca conta** ("Agro", "Terra"): não é categoria regulatória, e usá-lo seria julgar pelo nome (regra 1).
-- **Como se mede "rural":** termos no nome, no endereço e na descrição do imóvel (fazenda, zona rural, silo, hectare e parecidos).
+- **Como se mede "rural":** no nome do imóvel, "fazenda", "sítio", "silo" e "imóvel rural" (`padrao_imovel_rural`); no endereço, só "zona rural" e "área rural" (`padrao_endereco_rural`). "Fazenda" no endereço costuma ser nome de bairro, e a descrição livre gerava falso positivo: as duas saíram depois do ensaio.
 
 ### D36. Tabela de emissores (`gold.ref_emissores`)
 - **Fonte:** `IfDataCadastro`, API Olinda do BCB, que é a interface documentada. O ETL usa o trimestre mais recente publicado: a API responde 200 com lista vazia para trimestre ainda não publicado, então ele recua até 5 trimestres e, se nenhum tiver dados, dá `raise`.
@@ -277,7 +278,33 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **O aviso do gestor não prova independência:** dos 226 fundos DI D+0 com administrador S1, 125 recebem o aviso, e 97 deles têm gestora dos próprios grupos dos bancos grandes, que não é supervisionada pelo BCB e por isso não está no cadastro. A mensagem diz isso. **Descartada:** ligar a gestora ao banco pelo nome, porque seria julgar por nome (regra 1).
 - **Fora:** porte de empresa não financeira ("empresa gigante"). Toda debênture recebe "não encontrei dados do emissor".
 
+### D37. Ticker dos FIIs pelo cadastro da B3
+- **Problema:** o informe da CVM traz ISIN, não ticker. O ISIN se repete entre fundos diferentes, é provisório em centenas deles e nem sempre bate com o negociado.
+- **Decisão:** usar a lista e o detalhe de fundos do site da B3, que trazem ticker e CNPJ juntos. A ligação com a CVM é por CNPJ, sem nenhum desempate por nome.
+- **Universo:** todos os FIIs, Fiagros e FI-Infra listados com ticker (523, 51 e 39 em 12/12/2026), nunca uma lista escolhida. Fundo sem informe na CVM continua na base, sem dados.
+- **Risco aceito:** é o serviço interno da página da B3, **não uma API documentada**. JSON inválido, campo ausente, total de fundos que não fecha ou menos de 95% dos tickers, CNPJs e nomes legíveis param a etapa com `FormatoInesperado`, antes de gravar, dizendo a fonte e o arquivo a ajustar. As tabelas da carga anterior continuam valendo.
+- **Descartadas:** ISIN + COTAHIST (deixava fora dezenas de fundos negociados e exigia desempate por nome) e lista manual de tickers (contra a regra 1).
+
+### D38. Tipo do FII pela composição do ativo (4.5)
+- **Decisão:** um grupo de ativos com pelo menos `fii_corte_tipo_predominante` (50%) do total investido define o tipo: imóvel pronto para renda (tijolo), CRI, LCI, LIG e debênture (papel), terreno e imóvel em obra (desenvolvimento), cotas de FII (fundo de fundos). Fonte: informe mensal da CVM.
+- **Híbrido:** nenhum grupo chega ao corte, mas a soma deles chega.
+- **Nulo:** o ativo está fora desses grupos (imóvel dentro de empresa, por exemplo) ou não há informe. Recebe condição (D30), com o motivo em `tipo_motivo`.
+- **Fundo de fundos exige `fii_min_fundos_na_carteira` (10) FIIs diferentes.** Vinte fundos têm quase tudo em cotas de um único FII, que é um veículo próprio com imóveis ou papéis dentro. Eles não são fundos de fundos, e o tipo fica nulo.
+- **A tela mostra a composição:** a mensagem da reprovação traz o percentual em cotas de FIIs e o número de FIIs na carteira, para o usuário ver o dado que decidiu.
+- **Imóvel pronto à venda não é desenvolvimento:** pode ser estoque de incorporação ou fundo de renda vendendo a carteira, e o informe não diz qual.
+- **Onde ficam os cortes:** em `gold.parametros`. A silver guarda só fatos, e a etapa `40_gold_fii` aplica os cortes depois da 39, lendo a tabela.
+
+### D39. Imóveis, inquilinos, regiões e vacância do FII (4.5)
+- **Inquilino é aproximação:** a CVM dá uma linha por locatário de cada imóvel, com o setor e sem o nome. O mesmo locatário em dois imóveis conta duas vezes.
+- **Não contam:** linha "vago" e linha do modelo em branco da CVM que o administrador não apagou ("Setor1", "SetorN", sem receita), mais da metade das linhas no informe de 2026.
+- **Inquilino único** só quando a linha responde por pelo menos `fii_min_receita_inquilino_unico` (90%) da receita do imóvel. Menos que isso é informe resumido, e o número fica nulo. Menos linhas que imóveis, abaixo do mínimo exigido, também.
+- **Inquilino único não reprova papel nem infraestrutura** (aprovada pelo usuário): num FII de papel, o imóvel é uma fatia pequena da carteira. A regra usa `tipos_fii_complementares`.
+- **Região é a UF** lida no endereço. Endereço sem UF fica nulo, não zero: se as UFs lidas não bastam para o mínimo e há endereço ilegível, `n_regioes` fica nulo e o FII recebe condição, não reprovação.
+- **Vacância:** parte dos fundos preenche o campo ao contrário (1 = ocupado) e não dá para saber quais. Acima de `fii_max_vacancia_confiavel` (50%) ela fica nula. Nenhuma regra usa vacância.
+
 ## Limitações a citar no README
+- **Cadastro da B3:** a lista de FIIs, com ticker e CNPJ, vem de um serviço do site da B3 que não é uma API documentada. Se o formato mudar, a etapa do ETL falha com erro claro e a base fica com a última carga boa (D37).
+- **Inquilinos e regiões do FII são aproximações** do informe trimestral (D39). Vacância acima de 50% não é exibida, mesmo quando é real.
 - **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente não é detectado como vencido (D29).
-- **Imóvel rural por busca de texto:** a busca erra nos dois sentidos. No teste, marcou como rural a maioria dos imóveis de um FII de hospital e de um de shopping, e deixou de marcar fazendas escritas como "FAZ.". Um falso positivo custa uma condição a mais, nunca uma reprovação sem o termo "Fiagro" (D35).
+- **Imóvel rural por busca de texto:** a busca erra nos dois sentidos. Fazenda com outro nome não é marcada, e um galpão urbano chamado "Fazenda" é. Um falso positivo custa uma condição a mais, nunca uma reprovação sem o termo "Fiagro" (D35).
 - **Debênture e outros créditos privados:** não há tabela de porte de empresas, então o emissor nunca é reconhecido e a resposta é "não recomenda" por falta de dados (D36).
