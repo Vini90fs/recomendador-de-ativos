@@ -37,12 +37,14 @@ def registros(df: pd.DataFrame) -> list[dict]:
 
 
 class BaseDatabricks:
-    def __init__(self):
+    def __init__(self, consultar=None):
+        """consultar: o `query` de uma Sessao aberta, para a análise usar uma conexão só. Sem ele, uma por consulta."""
+        self._query = consultar or query
         self._lidas: dict[str, list[dict]] = {}
 
     def _ler(self, sql: str) -> list[dict]:
         if sql not in self._lidas:
-            self._lidas[sql] = registros(query(sql))
+            self._lidas[sql] = registros(self._query(sql))
         return self._lidas[sql]
 
     def emissores(self) -> list[dict]:
@@ -59,7 +61,7 @@ class BaseDatabricks:
         return self._ler(SQL_CATALOGO)
 
     def fundo(self, fundo_id: str) -> dict | None:
-        return next(iter(registros(query(SQL_FUNDO, {"fundo_id": fundo_id}))), None)
+        return next(iter(registros(self._query(SQL_FUNDO, {"fundo_id": fundo_id}))), None)
 
     def termos_busca(self) -> dict[str, str]:
         return {t["termo"]: t["expansao"] for t in self._ler(SQL_TERMOS)}
