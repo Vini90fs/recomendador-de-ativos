@@ -326,6 +326,13 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Comparação justa:** o ETF reinveste os proventos, então a variação da cota já é retorno total. O FII é comparado pelo `fechamento_ajustado`, que também reinveste. A tela diz que é um ETF, não o índice: a taxa do ETF fica dentro do número.
 - **Tabelas próprias:** `gold.benchmarks_mercado` e `gold.benchmark_mercado_rentabilidade`. A `30_gold_benchmarks` depende do SGS e regrava a tabela dela inteira.
 
+### D42. Rentabilidade do FII e aviso de dividend yield alto
+- **Aviso, não regra:** DY de 12 meses acima de `dy_alerta_fii` (20%, em `gold.parametros`) aparece com o texto de `dy_alerta_fii_texto`. O valor continua visível. `gold.fii.dy_aviso` é só texto para a tela: nenhuma regra o lê, e um teste prova que o veredito não muda.
+- **Rentabilidade** (`gold.fii_rentabilidade`, 12/24/36 meses): preço ajustado pelos proventos, ou seja, com reinvestimento. O benchmark é medido entre as mesmas datas do fundo (D41).
+- **Só conta pregão com negócio.** Nos outros o Yahoo repete o último preço. O último negócio do fundo pode ter até 30 dias, e o do início da janela, até 10 dias antes da data alvo.
+- **Nula sempre com motivo:** `sem_historico_de_preco`, `sem_negocio_recente`, `historico_insuficiente`, `sem_negocio_no_inicio_da_janela`, `salto_de_preco` (mais de 50% entre dois negócios) ou `provento_atipico` (provento maior que metade do preço). O último existe porque reinvestir uma devolução de capital inventa retorno: um fundo sem cotistas informados aparecia com 895% em 36 meses.
+- **Limite:** erro do Yahoo menor que 10 vezes e queda real abaixo de 50% não se distinguem, e o preço é usado como veio.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).
