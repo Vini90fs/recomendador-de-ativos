@@ -329,7 +329,7 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 ### D42. Rentabilidade do FII e aviso de dividend yield alto
 - **Aviso, não regra:** DY de 12 meses acima de `dy_alerta_fii` (20%, em `gold.parametros`) aparece com o texto de `dy_alerta_fii_texto`. O valor continua visível. `gold.fii.dy_aviso` é só texto para a tela: nenhuma regra o lê, e um teste prova que o veredito não muda.
 - **Rentabilidade** (`gold.fii_rentabilidade`, 12/24/36 meses): preço ajustado pelos proventos, ou seja, com reinvestimento. O benchmark é medido entre as mesmas datas do fundo (D41).
-- **Só conta pregão com negócio.** Nos outros o Yahoo repete o último preço. O último negócio do fundo pode ter até 30 dias, e o do início da janela, até 10 dias antes da data alvo.
+- **Só conta pregão com negócio.** Nos outros o Yahoo repete o último preço. O último negócio do fundo pode ter até 30 dias, e o do início da janela, até 5 dias antes da data alvo.
 - **Nula sempre com motivo:** `sem_historico_de_preco`, `sem_negocio_recente`, `historico_insuficiente`, `sem_negocio_no_inicio_da_janela`, `salto_de_preco` (mais de 50% entre dois negócios) ou `provento_atipico` (provento acima de `fii_max_provento_sobre_preco`, 50% do preço da véspera, em `gold.parametros`). O último existe porque reinvestir uma devolução de capital inventa retorno: um fundo sem cotistas informados aparecia com 895% em 36 meses.
 - **Limite:** erro do Yahoo menor que 10 vezes e queda real abaixo de 50% não se distinguem, e o preço é usado como veio.
 
