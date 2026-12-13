@@ -22,6 +22,10 @@ RE_CNPJ = r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)"
 # Código de negociação: 4 caracteres e o número do tipo de papel (3 a 8 ação; 11 FII, ETF ou unit; 3x BDR).
 CODIGO = r"([a-z][a-z0-9][a-z]{2})"
 RE_TICKER = rf"\b(?!ipca|igpm|ntn){CODIGO}([3-8]|1\d|3\d)f?\b(?![%.,]\d|\s*%)"
+# Há fundos com número também na quarta posição. Só com final 11, e nunca sobre sigla de produto ou de indexador
+# colada a um número ("cdb110" é taxa).
+RE_TICKER_COM_NUMERO = (r"\b(?!cdb|rdb|lc[ia]|lig|cr[ia]|coe|cdi|lft|ltn|ntn|pre|pos)"
+                        r"([a-z][a-z0-9][a-z]\d)(11)\b(?![%.,]\d|\s*%)")
 RE_TICKER_SEPARADO = rf"(?:{v.FII}|{v.ACAO})?\s*{CODIGO}[\s-]([3-8]|1\d|3\d)\s*\??"
 # Até 25 caracteres entre o verbo e o prazo, sem atravessar outro dado do título.
 LACUNA = r"(?:(?!praz|venc|cdb|lc[ia]|liquid)[^\d%]){0,25}?"
@@ -239,7 +243,7 @@ def _ticker(x: _Texto) -> str | None:
     if m:
         x.t = ""
         return (m[1] + m[2]).upper()
-    m = x.tirar(RE_TICKER)
+    m = x.tirar(RE_TICKER) or x.tirar(RE_TICKER_COM_NUMERO)
     return (m[1] + m[2]).upper() if m else None
 
 

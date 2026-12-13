@@ -58,22 +58,30 @@ def _candidato(tipo: str, id_, rotulo: str, **detalhe) -> dict:
     return {"rotulo": rotulo, "escolha": {"tipo": tipo, "id": id_}, **detalhe}
 
 
+def _total(total: int, mostrados: int, nome: str, plural: str, dica: str) -> str:
+    if total == 1:
+        return f"1 {nome} combina com o texto."
+    resto = f"; mostro {mostrados}. {dica} para ir direto." if total > mostrados else "."
+    return f"{total} {plural} combinam com o texto{resto}"
+
+
 # --------------------------------------------------------------------------- uma função por classe
 
 def _tesouro(r: Leitura, base, hoje: date, escolha: dict, confirmar: bool = False) -> dict:
     titulos = base.titulos_tesouro()
     if escolha.get("tipo") == "tesouro":
         achado = {"titulo": next((t for t in titulos if [t["tipo_titulo"], t["vencimento"].isoformat()]
-                                  == list(escolha["id"])), None), "candidatos": [], "aviso": None}
+                                  == list(escolha["id"])), None), "candidatos": [], "total": 0, "aviso": None}
     elif escolha.get("tipo") == "nenhum":
-        achado = {"titulo": None, "candidatos": [], "aviso": None}
+        achado = {"titulo": None, "candidatos": [], "total": 0, "aviso": None}
     else:
         achado = tesouro.procurar(r, titulos)
         if confirmar and achado["titulo"]:
-            achado = {"titulo": None, "candidatos": [achado["titulo"]], "aviso": "Você quis dizer o título do Tesouro Direto?"}
+            achado = {"titulo": None, "candidatos": [achado["titulo"]], "total": 1, "aviso": "Você quis dizer o título do Tesouro Direto?"}
     if achado["candidatos"]:
         if achado["aviso"]:
             r.avisos.append(achado["aviso"])
+        r.avisos.append(_total(achado["total"], len(achado["candidatos"]), "título", "títulos", "Escreva a data completa de vencimento"))
         return _resultado(r, ESCOLHER, candidatos=[
             _candidato("tesouro", [t["tipo_titulo"], t["vencimento"].isoformat()],
                        f"{t['tipo_titulo']}, vence em {t['vencimento']:%d/%m/%Y}") for t in achado["candidatos"]])
@@ -95,12 +103,15 @@ def _tesouro(r: Leitura, base, hoje: date, escolha: dict, confirmar: bool = Fals
                       nao_encontrado=r.original.strip())
 
 
-def _linha_emissor(r: Leitura, base, escolha: dict) -> tuple[dict | None, list]:
+def _linha_emissor(r: Leitura, base, escolha: dict, avisar: bool = True) -> tuple[dict | None, list]:
     if not r.nome_emissor or escolha.get("tipo") == "nenhum":
         return None, []
     if escolha.get("tipo") == "emissor":
         return next((e for e in base.emissores() if e["cnpj_raiz"] == escolha["id"]), None), []
     achado = emissor.procurar(r.nome_emissor, base.emissores())
+    if achado["candidatos"] and avisar:
+        r.avisos.append(_total(achado["total"], len(achado["candidatos"]), "emissor", "emissores",
+                               "Escreva o nome completo"))
     return achado["emissor"], achado["candidatos"]
 
 
@@ -183,7 +194,7 @@ def _fundo(r: Leitura, base, hoje: date, escolha: dict) -> dict | None:
     car = _do_texto(r, hoje, classe="fundo")
     if car.pop("percentual_cdi", None) is not None:
         r.avisos.append("Para usar a rentabilidade do fundo, escreva o percentual do CDI nos últimos 12 meses.")
-    administrador, _ = _linha_emissor(r, base, escolha if escolha.get("tipo") != "nenhum" else {})
+    administrador, _ = _linha_emissor(r, base, escolha if escolha.get("tipo") != "nenhum" else {}, avisar=False)
     if administrador:
         car.update(emissor=administrador["nome"], emissor_segmento=administrador["emissor_segmento"])
         r.avisos.append(f"Considerei {administrador['nome']} como administrador do fundo: confirme.")

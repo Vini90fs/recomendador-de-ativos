@@ -156,3 +156,77 @@ def test_falha_de_consulta_propaga(base):
     base.emissores = falha
     with pytest.raises(ConnectionError):
         analisar("CDB Aurora 110% CDI", base, HOJE)
+
+
+# --- defeitos achados com os catálogos reais (13/12/2026)
+
+def _inst(n, nome, segmento, aliases=None):
+    return {"cnpj_raiz": str(n), "nome": nome, "nome_busca": nome, "aliases": aliases, "emissor_segmento": segmento}
+
+
+# Nomes no formato do cadastro do BCB, com as palavras genéricas que causaram a lista errada.
+CADASTRO = [
+    _inst(1, "BMX SOCIEDADE DE CREDITO AO MICROEMPREENDEDOR E A EMPRESA DE PEQUENO PORTE LTDA", "S5"),
+    _inst(2, "COOPERATIVA DE CREDITO DO RIO GRANDE DO SUL", "S4"), _inst(3, "COOPERATIVA DE CREDITO DE BELO HORIZONTE", "S5"),
+    _inst(4, "NORTE FINANCEIRA S A SOCIEDADE DE CREDITO FINANCIAMENTO E INVESTIMENTO", "S4"),
+    _inst(5, "BANCO DE INVESTIMENTO LESTE DO BRASIL S A", "S3"),
+    _inst(6, "BANCO GIGANTE DO BRASIL S A", "S1", "BANCO DO BRASIL|GIGANTE"),
+    _inst(7, "BANCO CENTAURO UNIAO S A", "S1", "CENTAURO"),
+]
+
+
+@pytest.mark.parametrize("nome", [
+    "Banco Pequeno S.A.", "Banco Pequeno", "Banco Grande", "Banco Novo", "Banco Digital Alfa", "Financeira Sul",
+    "Crédito Rápido", "Banco de Investimento", "Cooperativa Estrela", "Banco Grande do Brasil", "Horizonte"])
+def test_nome_inventado_nao_vira_banco_nem_lista_sem_relacao(nome, linhas_regras, linhas_parametros):
+    assert procurar(nome, CADASTRO) == {"emissor": None, "candidatos": [], "total": 0}
+    base = BaseSimulada(linhas_regras, linhas_parametros)
+    base.emissores = lambda: CADASTRO
+    r = analisar(f"CDB {nome} 130% CDI vencimento 2028", base, HOJE)
+    assert r["status"] == "identificado" and r["avaliacao"]["veredito"] == "nao_recomenda"
+    assert r["caracteristicas"]["emissor_segmento"] is None
+
+
+@pytest.mark.parametrize("nome, aceito, candidatos", [
+    ("Banco do Brasil", "6", []), ("Gigante", "6", []), ("Centauro", "7", []),
+    ("Norte", None, ["4"]),          # o nome começa por ela: pode ser esta, e o usuário confirma
+    ("Uniao", None, ["7"]),          # parte do nome de emissora com apelido
+    ("Centauro Pequeno", None, ["7"]), ("Rio Grande do Sul", None, ["2"]),
+])
+def test_casamento_com_relacao_continua(nome, aceito, candidatos):
+    r = procurar(nome, CADASTRO)
+    assert (r["emissor"] and r["emissor"]["cnpj_raiz"]) == aceito
+    assert [c["cnpj_raiz"] for c in r["candidatos"]] == candidatos
+
+
+def test_todo_nome_do_cadastro_acha_a_propria_instituicao():
+    for e in CADASTRO + EMISSORES:
+        assert procurar(e["nome"], CADASTRO + EMISSORES)["emissor"] is e
+
+
+@pytest.fixture
+def base_educa(linhas_regras, linhas_parametros):
+    return BaseSimulada(linhas_regras, linhas_parametros, {"tesouro": [
+        _titulo("Tesouro Educa+", "tesouro_educa", "ipca", date(ano, 12, 15)) for ano in range(2030, 2048)]})
+
+
+def test_data_completa_vai_direto_ao_titulo(base_educa):
+    r = analisar("Tesouro Educa+ 15/12/2035", base_educa, HOJE)
+    assert r["status"] == "identificado" and r["vencimento"] == date(2035, 12, 15)
+    assert r["caracteristicas"]["fonte_dados"] == "base"
+
+
+def test_data_completa_sem_titulo_cai_na_lista(base_educa):
+    r = analisar("Tesouro Selic 10/10/2030", base_educa, HOJE)
+    assert r["status"] == "escolher" and _rotulos(r) == ["Tesouro Selic, vence em 01/03/2028"]
+    assert any("esta data" in a for a in r["avisos"])
+    nenhum = analisar("Tesouro Selic 10/10/2030", base_educa, HOJE, escolha=NENHUM)
+    assert nenhum["avaliacao"]["veredito"] == "recomenda_com_condicao"  # fora da base: D44
+
+
+@pytest.mark.parametrize("texto, mostrados, total", [("Tesouro Educa+", 12, "18 títulos"), ("Tesouro Educa+ 2046", 2, "2 títulos"),
+                                                     ("Tesouro Educa+ 2047", 1, "1 título ")])
+def test_lista_do_tesouro_avisa_o_total(texto, mostrados, total, base_educa):
+    r = analisar(texto, base_educa, HOJE)
+    assert len(r["candidatos"]) == mostrados and any(a.startswith(total) for a in r["avisos"])
+    assert any("mostro 12" in a for a in r["avisos"]) is (mostrados == 12)

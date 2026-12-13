@@ -126,3 +126,15 @@ def test_entrada_qualquer_nunca_quebra():
         extrair(" ".join(sorteio.choices(pedacos, k=sorteio.randint(0, 10))), HOJE)
     for ruim in (None, 12, [], "", "   ", "x" * 10_000, "\x00"):
         extrair(ruim, HOJE)
+
+
+@pytest.mark.parametrize("texto, ticker", [("ABC111", "ABC111"), ("o que acha de xyz211?", "XYZ211")])
+def test_ticker_com_numero_na_quarta_posicao(texto, ticker):
+    assert extrair(texto, HOJE).ticker == ticker
+
+
+@pytest.mark.parametrize("texto", [
+    "cdb2028", "ipca2035", "selic2031", "lci12", "lci111", "lca211", "cdb110", "cdb111", "CDB111 CDI", "cdi110", "cdi111",
+    "pre13", "pre111", "ltn2029", "ntnb2035", "lft111", "D30", "2028", "coe111"])
+def test_sigla_colada_a_numero_nao_e_ticker(texto):
+    assert extrair(texto, HOJE).ticker is None

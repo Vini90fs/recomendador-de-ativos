@@ -63,6 +63,17 @@ CLASSES_FUNDO = [
 ACAO = r"\bac(?:ao|oes)\b"
 OUTROS_LISTADOS = [(r"\betfs?\b", "etf"), (r"\bbdrs?\b", "bdr"), (r"\bunits?\b", "unit")]
 
+# Palavras que dizem que tipo de instituição é, o porte ou o alcance, e não qual é. Aparecem no nome de muitas
+# ("sociedade de crédito ao microempreendedor e à empresa de pequeno porte"), então sozinhas não identificam nenhuma.
+INSTITUICAO_GENERICA = frozenset(
+    "BANCO BANCOS BCO FINANCEIRA FINANCEIRO FINANCEIRAS SOCIEDADE COOPERATIVA COOPERATIVAS CORRETORA DISTRIBUIDORA "
+    "ASSOCIACAO AGENCIA COMPANHIA CIA GRUPO HOLDING INSTITUICAO PAGAMENTO PAGAMENTOS CREDITO CREDITOS FINANCIAMENTO "
+    "FINANCIAMENTOS INVESTIMENTO INVESTIMENTOS ARRENDAMENTO MERCANTIL HIPOTECARIA IMOBILIARIO IMOBILIARIA POUPANCA "
+    "EMPRESTIMO EMPRESTIMOS TITULOS VALORES MOBILIARIOS CAMBIO FOMENTO DESENVOLVIMENTO MUTUO LIVRE ADMISSAO "
+    "EMPRESA EMPRESAS MICROEMPREENDEDOR MICROEMPRESA PORTE PEQUENO PEQUENA PEQUENOS PEQUENAS MEDIO MEDIA GRANDE "
+    "GRANDES MULTIPLO COMERCIAL DIGITAL RAPIDO BRASIL BRASILEIRO BRASILEIRA NACIONAL LIMITADA LTDA SA S A AO AOS "
+    "AS E DE DO DA DOS DAS EM COM".split())
+
 MESES = {"jan": 1, "fev": 2, "mar": 3, "abr": 4, "mai": 5, "jun": 6, "jul": 7, "ago": 8, "set": 9, "out": 10,
          "nov": 11, "dez": 12}
 NUMEROS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7,
