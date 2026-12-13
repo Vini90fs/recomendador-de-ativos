@@ -1,4 +1,4 @@
-"""Fase 0: cria catálogo arko, schemas bronze/silver/gold e uma tabela de teste. Idempotente."""
+"""Cria o catálogo arko e os schemas bronze, silver e gold. Idempotente."""
 import sys
 from pathlib import Path
 
@@ -11,12 +11,6 @@ STATEMENTS = [
     "CREATE SCHEMA IF NOT EXISTS arko.bronze",
     "CREATE SCHEMA IF NOT EXISTS arko.silver",
     "CREATE SCHEMA IF NOT EXISTS arko.gold",
-    # Tabela de teste da Fase 0, lida pelo app mínimo. Remover (DROP TABLE) quando o
-    # app real substituir a tela de teste; não deve existir na entrega.
-    "CREATE OR REPLACE TABLE arko.bronze._smoke (id INT, descricao STRING, criado_em TIMESTAMP)",
-    "INSERT INTO arko.bronze._smoke VALUES "
-    "(1, 'teste conector', current_timestamp()), "
-    "(2, 'teste streamlit', current_timestamp())",
 ]
 
 if __name__ == "__main__":
@@ -24,4 +18,3 @@ if __name__ == "__main__":
         print(">>", s.split(" (")[0][:80])
         execute(s)
     print(query("SHOW SCHEMAS IN arko").to_string(index=False))
-    print(query("SELECT * FROM arko.bronze._smoke ORDER BY id").to_string(index=False))
