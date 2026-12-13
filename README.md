@@ -8,6 +8,7 @@
 - **Benchmark de FII:** é um ETF que replica o IFIX, não o próprio índice.
 - **Prazo e IR por diferença de anos:** em dezembro de 2026, um título que vence em janeiro de 2028 conta como 2 anos, embora falte pouco mais de 1. A faixa de IR e a entrada no varal seguem essa conta.
 - **Ações:** não há dados de ações na base. Código com final de 3 a 8 é tratado como ação pela convenção da B3, sem confirmar que existe, e a resposta avisa isso.
-- **Tesouro com objetivo mais curto que o vencimento:** sai "não recomenda" mesmo para o Tesouro Selic, porque a regra supõe que o título é levado até o vencimento. A exceção por liquidez diária vale só para renda fixa bancária.
+- **Tesouro Selic fora da reserva de emergência:** a seção 4.2 da filosofia lista só dois produtos para a reserva, fundo DI D+0 de instituição grande e CDB de liquidez diária de banco grande. Por isso o Tesouro Selic sai "não recomenda" quando o pedido é para a reserva.
+- **Tesouro com vencimento depois do objetivo:** é reprovado pela seção 4.3 (o título é levado até o vencimento), e isso inclui o Tesouro Selic. A exceção de liquidez só vale para renda fixa bancária.
 
 As outras limitações estão no fim de [docs/decisoes.md](docs/decisoes.md).

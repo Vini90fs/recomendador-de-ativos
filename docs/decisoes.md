@@ -55,6 +55,9 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 ### D9. Reserva de emergência só aceita os dois produtos da 4.2 (P14)
 - **Decisão:** quando o objetivo é a reserva (`prazo_objetivo_anos = prazo_reserva_anos`), `R42_RESERVA_SO_PRODUTOS_ACEITOS` dá "não recomenda" para tudo que não seja (a) CDB de liquidez diária de banco grande ou (b) fundo DI D+0 de instituição grande, com a alternativa da reserva. Isso inclui CDB sem liquidez diária, CDB de liquidez desconhecida, fundo de renda fixa que não é DI e renda variável.
 - **Caso do Tesouro (inclusive Tesouro Selic):** pedido para a reserva, recebe "não recomenda". A 4.2 lista só os dois produtos acima. Fora da reserva, o Tesouro continua no varal (`R43_VARAL`).
+- **Tesouro Selic, confirmado pelo usuário em 13/12/2026:**
+  1. Não entra na reserva de emergência, porque a 4.2 lista só fundo DI D+0 de instituição grande e CDB de liquidez diária de banco grande.
+  2. Para outros objetivos, Tesouro com vencimento depois do objetivo é reprovado pela 4.3 (o título é levado até o vencimento), e isso inclui o Selic. A exceção de liquidez só vale para renda fixa bancária (D29).
 - **Descartada:** aceitar o Tesouro Selic na reserva por ser título de governo. **Motivo:** a 4.2 fecha a lista ("fica em fundo DI … ou em CDB …"), e ampliar seria decidir pela casa.
 
 ### D10. Dado ausente (P7)
