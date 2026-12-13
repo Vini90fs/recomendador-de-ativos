@@ -8,6 +8,13 @@ O app no Streamlit Community Cloud entra no Databricks com um service principal 
 - **Escopo do segredo:** `sql` com "Full access". "Restricted query" não funciona com o conector Python (`access_denied` ao abrir a sessão).
 - **Validade:** o segredo vence em **31/12/2026**, e o app para de ler a base nesse dia. Para revogar antes, depois da apresentação: Databricks > Settings > Identity and access > Service principals > Manage > o service principal do app > Secrets > apagar o segredo.
 
+## Auditoria
+
+Cada consulta feita no app grava uma linha em `arko.gold.auditoria`: hora, **texto digitado** (até 500 caracteres), características lidas, veredito e regras. A aba Auditoria é pública, então não digite dados pessoais.
+
+- **Criação:** `python scripts/criar_auditoria.py --executar`, uma vez, com a credencial do dono. Não faz parte do ETL, que regrava as tabelas dele inteiras.
+- **Escrita do app:** ``GRANT MODIFY ON TABLE arko.gold.auditoria TO `APPLICATION_ID` ``, só nessa tabela. Ela é `delta.appendOnly`, ou seja, recusa UPDATE e DELETE.
+
 ## Limitações
 
 - **Cadastro de FIIs da B3:** a lista de fundos, com ticker e CNPJ, vem do serviço usado pela página "Fundos listados" da B3, que não é uma API documentada. Se o formato mudar, a etapa `15_bronze_b3_fundos` falha com uma mensagem que diz o que mudou e onde ajustar, sem gravar nada. O app continua com os dados da última carga boa.
