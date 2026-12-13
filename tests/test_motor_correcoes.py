@@ -276,3 +276,10 @@ def test_tesouro_fora_da_base_recebe_condicao(fonte, veredito, regras, parametro
 def test_tesouro_fora_da_base_nao_afrouxa_o_vencimento_maximo(regras, parametros):
     r, _ = _avaliar({**TESOURO_IPCA, "vencimento_ano": 2045, "fonte_dados": "texto"}, regras, parametros)
     assert r["veredito"] == "nao_recomenda"
+
+
+def test_isento_com_taxa_em_outro_indexador_nao_diz_que_faltou_a_taxa(regras, parametros):
+    r = avaliar({**LCI_S1, "percentual_cdi": None, "indexador": "ipca", "taxa": 0.06}, regras, parametros, 2026)
+    texto = next(x["mensagem"] for x in r["regras_disparadas"] if x["regra_id"] == "R43_ISENTO_SEM_TAXA")
+    assert "percentual do CDI" in texto and "dados da taxa" not in texto
+    assert r["veredito"] == "nao_recomenda"  # D3: a mensagem mudou, o veredito não
