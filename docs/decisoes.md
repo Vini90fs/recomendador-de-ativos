@@ -358,7 +358,10 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Reserva:** pedido de previdência ou dólar para a reserva de emergência continua "não recomenda", pela regra da 4.2 (D9).
 
 ### D47. Parser: na dúvida, perguntar
-- **Emissor:** só é aceito sem perguntar quando o nome digitado é igual a um apelido ou nome do cadastro, descontados termos genéricos ("banco", "S.A."). Nome parcial, com palavra a mais ou com erro de digitação vira lista para o usuário escolher. Assim um banco desconhecido cujo nome contém o de um grande nunca herda o segmento dele.
+- **Emissor:** só é aceito sem perguntar quando o nome digitado é igual a um apelido ou nome do cadastro, descontados termos genéricos ("banco", "S.A."). Semelhança nunca é aceita sozinha: no máximo vira lista para o usuário escolher. Assim um banco desconhecido cujo nome contém o de um grande nunca herda o segmento dele.
+- **O que entra na lista** (ajustado em 13/12/2026, depois do teste com os catálogos reais): nome com erro de digitação, apelido com palavra a mais, e nome parcial só quando a primeira palavra distintiva da instituição foi digitada ou quando ela tem apelido. Os outros nomes parciais saem como "não encontrei". **Motivo:** uma palavra do meio do nome, como uma cidade, trazia cooperativas sem relação com o texto.
+- **Só palavras genéricas não geram lista:** palavras que dizem o tipo, o porte ou o alcance da instituição ("cooperativa de crédito", "pequeno") não identificam nenhuma, e a resposta é "não encontrei".
+- **Total na tela:** quando há lista de emissores ou de títulos do Tesouro, a resposta diz quantos combinam e, se passam do limite mostrado, como escrever para ir direto.
 - **Distribuidor:** "pela X", "via X" ou "na X" depois de outro nome é quem vende, não quem emite.
 - **Nome nunca decide:** o nome só serve para achar a linha na base. O motor recebe características.
 - **Prazo do objetivo em meses** é arredondado para baixo, com mínimo de 1 ano, porque 0 significa reserva de emergência.
