@@ -375,6 +375,20 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Escopo `sql` com "Full access":** a opção "Restricted query" (`sql:restricted-query`) não funciona com o conector Python, que recebe `access_denied` ao abrir a sessão (`OpenSession`). "Full access" vale só para a API de SQL; quais dados o app lê continua sendo decidido pelo Unity Catalog.
 - **Validade:** o segredo foi criado com 18 dias e vence em 31/12/2026. Deve ser revogado depois da apresentação (README).
 
+### D49. Histórico diário dos FIIs: visão na gold
+- **Problema:** o preço diário dos FIIs só existia em `silver.fii_precos`, e o app só lê a gold (D48).
+- **Decisão:** `arko.gold.fii_historico` é uma visão sobre essa tabela, com ticker, data e os dois fechamentos, só em pregão com negócio (D42). O app lê pelo `SELECT` que já tem na gold. **Descartadas:** dar ao app acesso à silver, que abriria mais do que o gráfico precisa, e copiar os dados para outra tabela.
+- **O ETL e a visão:** a carga troca a tabela inteira com `CREATE OR REPLACE TABLE`, num comando só. A visão guarda a consulta e procura a tabela pelo nome, então mostra a carga nova sem ser recriada. Se uma dessas colunas mudar de nome, a visão para de funcionar, e o app avisa que não conseguiu ler o histórico.
+- **Fora do ETL:** é criada uma vez por `scripts/criar_visoes.py`. Num catálogo novo, só depois da primeira carga da silver.
+
+### D50. Gráfico e tabela de rentabilidade na tela
+- **Onde há gráfico:** FII (contra o ETF do IFIX), fundo (CDI) e Tesouro (CDI ou IPCA, conforme o título). Nas outras classes, "sem histórico de preço na base".
+- **Janela sem cálculo** aparece na tabela com o motivo. Se o ativo é novo demais para as três janelas, o gráfico vai do primeiro dia até o último, desde que não haja salto de mais de 50% num dia.
+- **Tesouro com juros semestrais:** a rentabilidade é nula (D17), e o gráfico mostra a taxa de compra, com o aviso de que não é rentabilidade.
+- **IPCA em meses cheios:** o índice de um mês só vale a partir do último dia dele.
+- **"NENHUM destes"** aparece em toda lista de candidatos, menos quando o texto tem dois ativos e a pessoa só escolhe qual analisar primeiro.
+- **Cache:** nenhum. Abrir a conexão custa cerca de 2 s, e cada análise usa uma só.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).

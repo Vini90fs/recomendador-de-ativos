@@ -15,6 +15,10 @@ Cada consulta feita no app grava uma linha em `arko.gold.auditoria`: hora, **tex
 - **Criação:** `python scripts/criar_auditoria.py --executar`, uma vez, com a credencial do dono. Não faz parte do ETL, que regrava as tabelas dele inteiras.
 - **Escrita do app:** ``GRANT MODIFY ON TABLE arko.gold.auditoria TO `APPLICATION_ID` ``, só nessa tabela. Ela é `delta.appendOnly`, ou seja, recusa UPDATE e DELETE.
 
+## Visão do gráfico de FII
+
+`arko.gold.fii_historico` é uma visão sobre `arko.silver.fii_precos`, para o app ler o preço diário dos FIIs sem ter acesso à silver (D49). Crie uma vez, com a credencial do dono e depois da primeira carga do ETL: `python scripts/criar_visoes.py --executar`. As cargas seguintes aparecem nela sem recriar nada.
+
 ## Limitações
 
 - **Cadastro de FIIs da B3:** a lista de fundos, com ticker e CNPJ, vem do serviço usado pela página "Fundos listados" da B3, que não é uma API documentada. Se o formato mudar, a etapa `15_bronze_b3_fundos` falha com uma mensagem que diz o que mudou e onde ajustar, sem gravar nada. O app continua com os dados da última carga boa.
