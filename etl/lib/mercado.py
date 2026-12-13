@@ -11,7 +11,8 @@ import pandas as pd
 
 from etl.lib import dq, yahoo
 from etl.lib.fundos import so_digitos
-from etl.lib.transforma import FormatoInesperado
+from etl.lib.transforma import (JANELAS_MESES, TOLERANCIA_INICIO_DIAS, FormatoInesperado, _inicio_alvo, rentabilidade,
+                                valor_em)
 
 MESES_DY = 12
 # Sem negócio há mais que isto (dias corridos), o preço do Yahoo é só o último repetido.
@@ -183,6 +184,77 @@ def dividend_yield(tickers: pd.DataFrame, precos: pd.DataFrame, proventos: pd.Da
         linhas.append(linha)
     d = pd.DataFrame(linhas, columns=DY, dtype=object)  # object: a contagem com ausentes não vira float
     return d.where(d.notna(), None).sort_values("ticker").reset_index(drop=True)
+
+
+# ---------------------------------------------------------------- gold
+
+MERCADO_FII = ["preco", "data_ultimo_negocio", "proventos_12m", "dy_12m", "dy_motivo_nulo", "dy_aviso"]
+RENTABILIDADE_FII = ["ticker", "janela_meses", "data_ref", "data_inicio", "rentabilidade", "benchmark",
+                     "rentabilidade_benchmark", "motivo_nulo"]
+
+
+def com_mercado(fii: pd.DataFrame, dy: pd.DataFrame, parametros: dict) -> pd.DataFrame:
+    """gold.fii com preço, DY e o aviso de DY alto. O aviso é só texto para a tela: nenhuma regra o lê (D42)."""
+    d = dy.rename(columns={"motivo_nulo": "dy_motivo_nulo"}).set_index("ticker")
+    f = fii.join(d[["preco", "data_ultimo_negocio", "proventos_12m", "dy_12m", "dy_motivo_nulo"]], on="ticker")
+    f.loc[~f["ticker"].isin(d.index), "dy_motivo_nulo"] = "sem_historico_de_preco"
+    f["proventos_12m"] = f["proventos_12m"].where(f["dy_12m"].notna(), None)  # soma parcial não é "12 meses"
+    alto = pd.to_numeric(f["dy_12m"]) > parametros["dy_alerta_fii"]
+    f["dy_aviso"] = alto.map({True: parametros["dy_alerta_fii_texto"].format(**parametros), False: None})
+    f = f[[*fii.columns, *MERCADO_FII]].astype(object)
+    return f.where(f.notna(), None)
+
+
+def _proventos_atipicos(p: pd.DataFrame) -> pd.Series:
+    """Datas em que o provento passou de metade do preço: devolução de capital ou erro. Reinvesti-lo inventa retorno."""
+    fator = p["fechamento_ajustado"].astype(float) / p["fechamento"].astype(float)
+    resta = (fator.shift() / fator).iloc[1:]  # 1 - provento / preço da véspera; ajuste nulo também conta
+    return p["data"].iloc[1:][~(resta >= 1 - dq.MAX_SALTO_COTA)]
+
+
+def rentabilidade_fiis(tickers: list[str], precos: pd.DataFrame, benchmark: str, serie: pd.DataFrame) -> pd.DataFrame:
+    """12/24/36 meses por fundo, com proventos reinvestidos, e o benchmark entre as mesmas datas (D42).
+
+    precos: silver.fii_precos. serie: linhas de gold.benchmarks_mercado do benchmark. Só conta pregão com negócio:
+    nos outros o Yahoo repete o último preço. Nula sempre tem motivo_nulo, e aí o benchmark também fica nulo."""
+    serie = serie.sort_values("data").reset_index(drop=True)
+    tolerancia, fim_base = TOLERANCIA_INICIO_DIAS["diaria"], max(precos["data"])
+    negociados = precos[precos["volume"].fillna(0) > 0].sort_values(["ticker", "data"])
+    com_preco, por_ticker = set(precos["ticker"]), {k: g.reset_index(drop=True) for k, g in negociados.groupby("ticker")}
+    linhas = []
+    for t in tickers:
+        p = por_ticker.get(t)
+        fim = p["data"].iloc[-1] if p is not None else None
+        parado = fim is None or (fim_base - fim).days > MAX_DIAS_SEM_NEGOCIO
+        saltos = p.loc[p["fechamento"].pct_change().abs() > dq.MAX_SALTO_COTA, "data"] if p is not None else None
+        atipicos = _proventos_atipicos(p) if p is not None else None
+        for meses in JANELAS_MESES:
+            linha = {**dict.fromkeys(RENTABILIDADE_FII), "ticker": t, "janela_meses": meses, "data_ref": fim}
+            linhas.append(linha)
+            if t not in com_preco:
+                linha["motivo_nulo"] = "sem_historico_de_preco"
+                continue
+            if parado:
+                linha["motivo_nulo"] = "sem_negocio_recente"
+                continue
+            alvo = _inicio_alvo(fim, meses)
+            if p["data"].iloc[0] > alvo:
+                linha["motivo_nulo"] = "historico_insuficiente"
+                continue
+            inicio = p.loc[p["data"] <= alvo, "data"].iloc[-1]
+            if (alvo - inicio).days > tolerancia:
+                linha["motivo_nulo"] = "sem_negocio_no_inicio_da_janela"
+            elif ((saltos > inicio) & (saltos <= fim)).any():
+                linha["motivo_nulo"] = "salto_de_preco"
+            elif ((atipicos > inicio) & (atipicos <= fim)).any():
+                linha["motivo_nulo"] = "provento_atipico"
+            else:
+                r = rentabilidade(p["data"], p["fechamento_ajustado"], fim, meses, tolerancia)
+                a, b = (valor_em(serie["data"], serie["indice_acumulado"], d) for d in (inicio, fim))
+                linha.update(data_inicio=inicio, rentabilidade=r["rentabilidade"], benchmark=benchmark,
+                             rentabilidade_benchmark=b[1] / a[1] - 1 if a and b else None)
+    d = pd.DataFrame(linhas, columns=RENTABILIDADE_FII, dtype=object)
+    return d.where(d.notna(), None)
 
 
 def benchmarks_de_mercado(precos: pd.DataFrame, simbolos: pd.DataFrame) -> pd.DataFrame:

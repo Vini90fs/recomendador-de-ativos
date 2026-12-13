@@ -189,8 +189,13 @@ ESQUEMAS = {
         "pct_papel DOUBLE, pct_cotas_fii DOUBLE, fiis_na_carteira INT, n_imoveis INT, n_inquilinos INT, n_regioes "
         "INT, ufs_lidas INT, imoveis_sem_uf INT, pct_imoveis_rurais DOUBLE, vacancia DOUBLE, segmento_cvm STRING, "
         "publico_alvo STRING, administrador STRING, cotistas DOUBLE, patrimonio DOUBLE, valor_patrimonial_cota "
-        "DOUBLE, data_funcionamento DATE, data_informe_mensal DATE, data_informe_trimestral DATE",
-        "Um FII, Fiagro ou FI-Infra listado por linha, com as características do motor. tipo_motivo: de onde veio o tipo (D35, D38). n_inquilinos é aproximação; n_regioes conta as UFs lidas (D39). Chave: ticker."),
+        "DOUBLE, data_funcionamento DATE, data_informe_mensal DATE, data_informe_trimestral DATE, preco DOUBLE, "
+        "data_ultimo_negocio DATE, proventos_12m DOUBLE, dy_12m DOUBLE, dy_motivo_nulo STRING, dy_aviso STRING",
+        "Um FII, Fiagro ou FI-Infra listado por linha, com as características do motor. tipo_motivo: de onde veio o tipo (D35, D38). n_inquilinos é aproximação; n_regioes conta as UFs lidas (D39). dy_12m é sobre o preço (D40); dy_aviso é texto para a tela e não entra em regra (D42). Chave: ticker."),
+    "gold.fii_rentabilidade": (
+        "ticker STRING, janela_meses INT, data_ref DATE, data_inicio DATE, rentabilidade DOUBLE, benchmark STRING, "
+        "rentabilidade_benchmark DOUBLE, motivo_nulo STRING",
+        "Rentabilidade em 12/24/36 meses com proventos reinvestidos e o benchmark entre as mesmas datas (D42). Nula sempre com motivo_nulo. Chave: ticker, janela_meses."),
     "gold.ref_emissores": (
         "cnpj_raiz STRING, nome STRING, nome_busca STRING, aliases STRING, emissor_segmento STRING, "
         "tipo_instituicao STRING, cod_conglomerado STRING, ano_mes STRING",

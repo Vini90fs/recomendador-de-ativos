@@ -117,6 +117,6 @@ resources:
             notebook_path: ../etl/39_gold_regras_parametros.py
 
         - task_key: gold_fii
-          depends_on: [{task_key: silver_fii}, {task_key: gold_regras_parametros}]
+          depends_on: [{task_key: silver_fii}, {task_key: silver_fii_mercado}, {task_key: gold_benchmarks_mercado}, {task_key: gold_regras_parametros}]
           notebook_task:
             notebook_path: ../etl/40_gold_fii.py

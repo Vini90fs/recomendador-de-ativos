@@ -1,4 +1,5 @@
 """Yahoo (preço e proventos), DY nas duas bases e benchmark de mercado. Sem rede; símbolos fictícios."""
+import csv
 import io
 import json
 from datetime import date, datetime, timezone
@@ -13,6 +14,7 @@ from etl.lib.esquemas import ESQUEMAS
 from etl.lib.fontes import FonteIndisponivel
 from etl.lib.spark_io import _python
 from etl.lib.transforma import FormatoInesperado, gold_benchmark_rentabilidade
+from src.engine import avaliar, carregar
 
 HOJE = date(2026, 12, 12)
 SEED = Path(__file__).resolve().parents[1] / "etl" / "seeds" / "ref_benchmarks.csv"
@@ -266,3 +268,107 @@ def test_checagens():
     r = {x["checagem"]: x["resultado"] for x in dq.checar_mercado(precos, dy, HOJE, mercado.TOLERANCIA_DY)}
     assert r["dy_igual_ao_da_cvm"] == "OK" and r["dy_nulo"] == "AVISO" and "FALHA" not in r.values()
     assert dq.falhas(dq.checar_mercado(precos, dy.assign(motivo_nulo=None), HOJE, 0.01))
+
+
+# ---------- gold: DY com aviso e rentabilidade ----------
+SEEDS = SEED.parent
+
+
+def _motor():
+    ler = lambda n: list(csv.DictReader(open(SEEDS / f"{n}.csv", encoding="utf-8", newline="")))  # noqa: E731
+    return carregar(ler("regras"), ler("parametros"))
+
+
+def _com_dy(dy, parametros=None, **k):
+    f = pd.DataFrame([{"ticker": "TEST11", "classe": "fii", **k}])
+    d = pd.DataFrame([["TEST11", 10.0, HOJE, 1.0, dy, None if dy else "salto_de_preco"]],
+                     columns=["ticker", "preco", "data_ultimo_negocio", "proventos_12m", "dy_12m", "motivo_nulo"])
+    return mercado.com_mercado(f, d, parametros or _motor()[1]).iloc[0]
+
+
+def test_aviso_de_dy_so_acima_do_limite_da_tabela():
+    _, P = _motor()
+    assert _com_dy(0.20)["dy_aviso"] is None and "acima de 20%" in _com_dy(0.201)["dy_aviso"]
+    assert "acima de 10%" in _com_dy(0.15, {**P, "dy_alerta_fii": 0.10})["dy_aviso"]
+    r = _com_dy(None)
+    assert r["dy_aviso"] is None and r["dy_motivo_nulo"] == "salto_de_preco" and r["proventos_12m"] is None
+
+
+@pytest.mark.parametrize("tipo", ["tijolo", "papel", "fundo_de_fundos", "agro", "desenvolvimento", "infraestrutura", "hibrido", None])
+def test_dy_alto_nao_muda_o_veredito(tipo):
+    R, P = _motor()
+    k = {"tipo_fii": tipo, "n_imoveis": 20, "n_inquilinos": 30, "n_regioes": 5}
+    sem = avaliar({"classe": "fii", **k}, R, P, 2026)
+    com = avaliar(dict(_com_dy(0.9, **k)), R, P, 2026)
+    assert (com["veredito"], com["regras_disparadas"], com["alternativa"]) == (sem["veredito"], sem["regras_disparadas"], sem["alternativa"])
+
+
+def _rent(inicio="2023-11-13", fim="2026-12-11", edita=None):
+    def serie(i, f, taxa):
+        dias = [d.date() for d in pd.bdate_range(i, f)]
+        return pd.DataFrame({"data": dias, "v": [100 * (1 + taxa) ** ((d - date(2023, 11, 13)).days / 365) for d in dias]})
+    p = serie(inicio, fim, 0.10)
+    p = pd.DataFrame({"ticker": "TEST11", "data": p["data"], "fechamento": p["v"], "fechamento_ajustado": p["v"], "volume": 1.0})
+    if edita:
+        edita(p)
+    outro = pd.DataFrame([["OUTR11", date(2026, 12, 11), 1.0, 1.0, 1.0]], columns=p.columns)
+    b = serie("2023-11-13", "2026-12-11", 0.05)
+    bm = pd.DataFrame({"data": b["data"], "indice_acumulado": b["v"]})
+    r = mercado.rentabilidade_fiis(["TEST11", "SEMP11"], pd.concat([p, outro], ignore_index=True), "proxy", bm)
+    assert list(r.columns) == mercado.RENTABILIDADE_FII and len(r) == 6
+    return r.set_index(["ticker", "janela_meses"])
+
+
+def test_rentabilidade_e_benchmark_nas_mesmas_datas():
+    r = _rent()
+    for meses, anos in ((12, 1), (24, 2), (36, 3)):
+        x = r.loc[("TEST11", meses)]
+        assert x["rentabilidade"] == pytest.approx(1.10 ** anos - 1, abs=0.002) and x["motivo_nulo"] is None
+        assert x["rentabilidade_benchmark"] == pytest.approx(1.05 ** anos - 1, abs=0.002) and x["benchmark"] == "proxy"
+    assert r.loc[("SEMP11", 12), "motivo_nulo"] == "sem_historico_de_preco"
+    _, P = _motor()
+    assert dq.falhas(dq.checar_rentabilidade(r.reset_index(), ["ticker", "janela_meses"], "t")) == []
+    esquema = [c.strip().split(" ") for c in ESQUEMAS["gold.fii_rentabilidade"][0].split(",")]
+    tipos = {"STRING": str, "INT": int, "DOUBLE": float, "DATE": date}
+    for c, t in esquema:
+        assert {type(_python(v)) for v in r.reset_index()[c]} <= {tipos[t], type(None)}, c
+
+
+def test_rentabilidade_usa_o_preco_ajustado_por_provento():
+    def edita(p):
+        p["fechamento"] = 100.0
+    assert _rent(edita=edita).loc[("TEST11", 12), "rentabilidade"] == pytest.approx(0.10, abs=0.002)
+
+
+def _sem_negocio(de, ate):
+    def edita(p):
+        p.loc[(p["data"] >= de) & (p["data"] <= ate), "volume"] = 0.0
+    return edita
+
+
+def _valor(coluna, dia, fator):
+    def edita(p):
+        p.loc[p["data"] >= dia, coluna] *= fator
+    return edita
+
+
+def _ajuste_antes(dia, fator):
+    def edita(p):
+        p.loc[p["data"] < dia, "fechamento_ajustado"] *= fator
+    return edita
+
+
+@pytest.mark.parametrize("k, motivos", [
+    ({"inicio": "2025-06-02"}, [None, "historico_insuficiente", "historico_insuficiente"]),
+    ({"fim": "2026-10-30"}, ["sem_negocio_recente"] * 3),
+    ({"edita": _sem_negocio(date(2026, 11, 2), date(2026, 12, 11))}, ["sem_negocio_recente"] * 3),
+    ({"edita": _sem_negocio(date(2025, 11, 17), date(2025, 12, 19))}, ["sem_negocio_no_inicio_da_janela", None, None]),
+    ({"edita": _valor("fechamento", date(2025, 6, 2), 0.1)}, [None, "salto_de_preco", "salto_de_preco"]),
+    ({"edita": _ajuste_antes(date(2024, 6, 3), float("nan"))}, [None, None, "provento_atipico"]),
+    ({"edita": _ajuste_antes(date(2024, 6, 3), 0.4)}, [None, None, "provento_atipico"]),
+    ({"edita": _ajuste_antes(date(2024, 6, 3), 0.6)}, [None, None, None])])
+def test_rentabilidade_nula_tem_motivo(k, motivos):
+    r = _rent(**k).loc["TEST11"]
+    assert r["motivo_nulo"].tolist() == motivos
+    assert [v is None for v in r["rentabilidade"]] == [m is not None for m in motivos]
+    assert [v is None for v in r["rentabilidade_benchmark"]] == [m is not None for m in motivos]

@@ -262,6 +262,14 @@ def checar_yahoo(simbolos: pd.DataFrame, tabela: str = "bronze.yahoo_simbolos") 
     return out
 
 
+def checar_dy_do_gold(fii: pd.DataFrame, tabela: str = "gold.fii") -> list[dict]:
+    sem = int((fii["dy_12m"].isna() & fii["dy_motivo_nulo"].isna()).sum())
+    alto = int(fii["dy_aviso"].notna().sum())
+    return [linha(tabela, "dy_nulo_sem_motivo", FALHA if sem else OK, f"{sem} de {len(fii)}", sem),
+            linha(tabela, "dy_com_aviso", AVISO if alto else OK,
+                  f"{alto} de {int(fii['dy_12m'].notna().sum())} fundos com DY acima do limite de gold.parametros (D42)", alto)]
+
+
 def checar_mercado(precos: pd.DataFrame, dy: pd.DataFrame, hoje: date, tolerancia: float,
                    descartados: int = 0) -> list[dict]:
     t = "silver.fii_precos"

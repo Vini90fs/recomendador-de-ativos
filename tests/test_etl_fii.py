@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from etl.lib import b3, dq, fii
+from etl.lib import b3, dq, fii, mercado
 from etl.lib.esquemas import ESQUEMAS
 from etl.lib.spark_io import _python
 from etl.lib.transforma import FormatoInesperado
@@ -289,7 +289,10 @@ def test_tabelas_tem_as_colunas_e_os_tipos_do_esquema(P):
     silver = fii.silver_fii(l, volta, HOJE)
     for nome, tabela in (("fii", "silver.fii"), ("imoveis", "silver.fii_imoveis"), ("inquilinos", "silver.fii_inquilinos")):
         _confere_tipos(silver[nome], tabela)
-    _confere_tipos(fii.gold_fii(silver, P), "gold.fii")
+    # Com e sem mercado: o DY de um fundo e nada do outro.
+    dy = pd.DataFrame([["TEST11", 10.0, date(2026, 12, 11), 3.0, 0.3, None]],
+                      columns=["ticker", "preco", "data_ultimo_negocio", "proventos_12m", "dy_12m", "motivo_nulo"])
+    _confere_tipos(mercado.com_mercado(fii.gold_fii(silver, P), dy, P), "gold.fii")
 
 
 def test_checagens_reprovam_fonte_que_mudou(P):
