@@ -40,6 +40,7 @@ etl/seeds/           CSVs de referência manuais (com fonte no cabeçalho) e see
 src/engine/          motor de regras (puro, sem I/O)
 src/parser/          entrada livre -> dict de características
 src/data/            acesso ao Databricks (única camada que faz SQL)
+src/analise.py       texto -> parser -> base -> motor (o que o app chama)
 app/                 Streamlit
 tests/               pytest (motor, parser)
 scripts/check_no_hardcode.sh
@@ -50,13 +51,13 @@ README.md
 
 ## 5. Contrato do motor de regras
 
-**Características padronizadas** (dict; campos ausentes = `None`): `classe`, `tipo`, `emissor`, `emissor_segmento`, `gestor_segmento` (só fundos), `indexador`, `taxa`, `percentual_cdi`, `vencimento_ano`, `liquidez_dias`, `isento_ir`, `setor`, `tipo_fii`, `n_imoveis`, `n_inquilinos`, `n_regioes`, `pct_cotas_fii` e `fiis_na_carteira` (composição do FII, usados só na mensagem), `historico_anos`, `classe_fundo`, `eh_fic`, `publico_alvo`, `rentab_vs_cdi_12m`, `fonte_dados` (`base` | `texto`).
+**Características padronizadas** (dict; campos ausentes = `None`): `classe`, `tipo`, `emissor`, `emissor_segmento`, `gestor_segmento` (só fundos), `indexador`, `taxa`, `percentual_cdi`, `vencimento_ano`, `vencido` (bool, calculado fora do motor quando há data completa), `liquidez_dias`, `isento_ir`, `setor`, `tipo_fii`, `n_imoveis`, `n_inquilinos`, `n_regioes`, `pct_cotas_fii` e `fiis_na_carteira` (composição do FII, usados só na mensagem), `historico_anos`, `classe_fundo`, `eh_fic`, `publico_alvo`, `rentab_vs_cdi_12m`, `fonte_dados` (`base` | `texto`).
 
 **Entradas opcionais do usuário** (a Fase 6 pede na tela; ausentes = `None`, e as regras que dependem delas não disparam): `prazo_objetivo_anos` (0 = reserva de emergência), `perfil_investidor` (ex.: `iniciante`).
 
 **Campos derivados** (calculados pelo motor em `src/engine/derivados.py` antes das regras; o motor recebe `ano_referencia` como argumento e nunca lê o relógio): `anos_ate_vencimento`, `anos_alem_do_objetivo` (`anos_ate_vencimento` − `prazo_objetivo_anos`), `aliquota_ir` (tabela regressiva), `aliquota_ir_suposta` (bool), `percentual_cdi_bruto_equiv` (só isentos).
 
-**Convenções de valor:** texto em minúsculas sem acento (`renda_fixa_bancaria`, `tesouro`, `credito_privado`, `fundo`, `fii`, `acao`; `cdb`, `lci`; `cdi`, `ipca`, `prefixado`, `selic`); a comparação ignora caixa. Percentuais e taxas como fração (`percentual_cdi = 1.10` para 110% do CDI; `rentab_vs_cdi_12m = 0.98`). `liquidez_dias = 0` é D+0 / liquidez diária. `emissor_segmento`: segmento prudencial do BCB (`S1`..`S5`) para bancos, `governo` para Tesouro, `gigante` para empresa gigante.
+**Convenções de valor:** texto em minúsculas sem acento (`renda_fixa_bancaria`, `tesouro`, `credito_privado`, `fundo`, `fii`, `acao`, `poupanca`, `estruturado`, `previdencia`, `dolar`; `cdb`, `lci`; `cdi`, `ipca`, `prefixado`, `selic`); a comparação ignora caixa. Percentuais e taxas como fração (`percentual_cdi = 1.10` para 110% do CDI; `rentab_vs_cdi_12m = 0.98`). `liquidez_dias = 0` é D+0 / liquidez diária. `emissor_segmento`: segmento prudencial do BCB (`S1`..`S5`) para bancos, `governo` para Tesouro, `gigante` para empresa gigante.
 
 **`gold.regras`:** `regra_id`, `secao` (ex.: "4.3"), `nome` (ex.: "FGC não é carta branca"), `classe_alvo` (ou `*`), `condicao` (JSON, ver abaixo), `efeito` (`recomenda` | `recomenda_com_condicao` | `nao_recomenda`), `objetivo` (ex.: "reserva de emergência"), `mensagem`, `alternativa`, `prioridade` (menor = mais importante), `ativa`. `mensagem` e `alternativa` aceitam `{campo}` e `{parametro}` (com formato Python, ex.: `{piso_cdi_fundo_rf:.0%}`); valor ausente vira "não informado".
 

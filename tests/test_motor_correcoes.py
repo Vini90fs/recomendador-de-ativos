@@ -249,3 +249,30 @@ def test_fundo_de_fiis_e_parametro(regras, linhas_parametros):
     _, ids = _avaliar({"classe": "fii", "tipo_fii": "fundo_de_fundos"}, regras,
                       _com_update(linhas_parametros, "tipos_fii_fundo_de_fundos", "[]"))
     assert "R44_FII_FUNDO_DE_FUNDOS" not in ids
+
+
+# --- Fase 5: vencido (data completa) e Tesouro fora da base ------------------------------------------
+
+@pytest.mark.parametrize("vencido, veredito", [(True, "nao_recomenda"), (False, "recomenda_com_condicao"),
+                                               (None, "recomenda_com_condicao")])
+def test_vencido_no_proprio_ano(vencido, veredito, regras, parametros):
+    r, ids = _avaliar({**CDB_S1, "vencimento_ano": ANO_REFERENCIA, "vencido": vencido}, regras, parametros)
+    assert r["veredito"] == veredito
+    assert ("R43_TITULO_VENCIDO" in ids) is (vencido is True)
+
+
+def test_vencido_ilegivel_e_ignorado(regras, parametros):
+    r, ids = _avaliar({**CDB_S1, "vencimento_ano": ANO_REFERENCIA, "vencido": "talvez"}, regras, parametros)
+    assert "R43_TITULO_VENCIDO" not in ids and r["campos_ignorados"] == ["vencido"]
+
+
+@pytest.mark.parametrize("fonte, veredito", [("texto", "recomenda_com_condicao"), ("base", "recomenda")])
+def test_tesouro_fora_da_base_recebe_condicao(fonte, veredito, regras, parametros):
+    r, ids = _avaliar({**TESOURO_IPCA, "vencimento_ano": 2035, "fonte_dados": fonte}, regras, parametros)
+    assert r["veredito"] == veredito and r["objetivo"]
+    assert ("R43_TESOURO_FORA_DA_BASE" in ids) is (fonte == "texto")
+
+
+def test_tesouro_fora_da_base_nao_afrouxa_o_vencimento_maximo(regras, parametros):
+    r, _ = _avaliar({**TESOURO_IPCA, "vencimento_ano": 2045, "fonte_dados": "texto"}, regras, parametros)
+    assert r["veredito"] == "nao_recomenda"

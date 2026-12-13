@@ -6,5 +6,8 @@
 
 - **Preços e proventos de FII:** vêm do Yahoo Finance, que também não é API oficial. Fundo que não existe lá aparece como "sem histórico de preço". O dividend yield mostrado é sobre o preço de mercado, não sobre a cota patrimonial usada pela CVM.
 - **Benchmark de FII:** é um ETF que replica o IFIX, não o próprio índice.
+- **Prazo e IR por diferença de anos:** em dezembro de 2026, um título que vence em janeiro de 2028 conta como 2 anos, embora falte pouco mais de 1. A faixa de IR e a entrada no varal seguem essa conta.
+- **Ações:** não há dados de ações na base. Código com final de 3 a 8 é tratado como ação pela convenção da B3, sem confirmar que existe, e a resposta avisa isso.
+- **Tesouro com objetivo mais curto que o vencimento:** sai "não recomenda" mesmo para o Tesouro Selic, porque a regra supõe que o título é levado até o vencimento. A exceção por liquidez diária vale só para renda fixa bancária.
 
 As outras limitações estão no fim de [docs/decisoes.md](docs/decisoes.md).

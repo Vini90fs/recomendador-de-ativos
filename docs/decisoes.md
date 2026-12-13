@@ -152,7 +152,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Decisão:** o mapeamento tipo de título → `indexador`, `paga_cupom`, `benchmark`, `classe`, `emissor_segmento` e `isento_ir` fica num seed com a fonte no cabeçalho. O ETL nunca decide por título, só por tipo. Um tipo novo no CSV do Tesouro faz o ETL falhar (regra 7).
 - **Educa+ e Renda+:** `paga_cupom = true`, por conservadorismo. Pagam renda mensal depois da data de conversão, e o PU deixa de medir rentabilidade. A rentabilidade fica null, como em D17. *(Decisão do Claude Code, aprovada pelo usuário em 11/12/2026.)*
 - **Prefixado comparado ao CDI.** A seção 2 do CLAUDE.md não define o benchmark do prefixado; o CDI é o custo de oportunidade do pós-fixado. IGPM+ fica sem benchmark, porque o IGP-M não é carregado. *(Decisão do Claude Code, aprovada pelo usuário em 11/12/2026.)*
-- **`liquidez_dias` do Tesouro não foi incluído.** Não encontrei fonte verificável (o site do Tesouro Direto respondeu 403 ao acesso automatizado), e a regra 7 proíbe inventar. O campo fica ausente. Nenhuma regra atual de Tesouro depende dele (a reserva aceita só os dois produtos da 4.2, D9).
+- **`liquidez_dias` do Tesouro não foi incluído.** Não encontrei fonte verificável (o site do Tesouro Direto respondeu 403 ao acesso automatizado), e a regra 7 proíbe inventar. O campo fica ausente. Nenhuma regra atual de Tesouro depende dele (a reserva aceita só os dois produtos da 4.2, D9; o objetivo mais curto que o vencimento reprova o Tesouro com ou sem esse dado, D29).
 - **Nome do título** = tipo + ano de vencimento do CSV (ex.: "Tesouro IPCA+ 2035"). Se o mesmo tipo tiver dois vencimentos no mesmo ano, o nome leva a data completa. **Limitação:** para Renda+ e Educa+, o ano do CSV é o do último pagamento, não o ano do nome comercial (Renda+ "2065" aparece como 2084).
 - **`rentabilidade` de benchmark:** a janela termina no último dado da série. Para o IPCA, que é mensal, isso dá meses cheios (o último IPCA publicado), não a data exata do título.
 
@@ -236,6 +236,7 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Depois do objetivo:** a 4.3 manda levar o título até o vencimento. Se ele vence depois do prazo do objetivo, o dinheiro não está disponível na data: "não recomenda" (`R43_VENCE_DEPOIS_DO_OBJETIVO`). A folga aceita é `tolerancia_vencimento_objetivo_anos` (0).
 - **Campo derivado novo:** `anos_alem_do_objetivo`, porque uma condição compara um campo com um valor ou parâmetro, nunca com outro campo. **Descartada:** criar um operador que compara dois campos, que complicaria a gramática por um único caso.
 - **Exceção:** renda fixa bancária (CDB, LCI ou LCA) com liquidez até `liquidez_max_reserva_dias`, sem olhar o tipo. O resgate não depende do vencimento. *(A primeira versão aceitava só CDB; ampliada pelo usuário em 12/12/2026.)*
+- **Limitação, Tesouro Selic com objetivo curto:** Tesouro Selic 2028 para objetivo em 1 ano sai "não recomenda", embora possa ser resgatado antes. A causa é a exceção valer só para renda fixa bancária, e não a falta de `liquidez_dias` do Tesouro (D19): testado em 13/12/2026, com liquidez 0 ou 1 o resultado é o mesmo. O motor não foi mudado.
 - **Reserva:** fica fora desta regra, porque `R42_RESERVA_SO_PRODUTOS_ACEITOS` já decide.
 
 ### D30. FII sem tipo ou híbrido e fundo sem classe (critério da D10)
@@ -333,11 +334,38 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Nula sempre com motivo:** `sem_historico_de_preco`, `sem_negocio_recente`, `historico_insuficiente`, `sem_negocio_no_inicio_da_janela`, `salto_de_preco` (mais de 50% entre dois negócios) ou `provento_atipico` (provento acima de `fii_max_provento_sobre_preco`, 50% do preço da véspera, em `gold.parametros`). O último existe porque reinvestir uma devolução de capital inventa retorno: um fundo sem cotistas informados aparecia com 895% em 36 meses.
 - **Limite:** erro do Yahoo menor que 10 vezes e queda real abaixo de 50% não se distinguem, e o preço é usado como veio.
 
+## Fase 5: parser da entrada livre (13/12/2026, aprovadas pelo usuário)
+
+### D43. Título vencido no próprio ano (completa a D29)
+- **Decisão:** campo booleano `vencido`, calculado fora do motor pela data completa de vencimento e a data de hoje. `R43_TITULO_VENCIDO` dispara com ano anterior ao de referência **ou** com `vencido = true`. O motor continua sem ler o relógio.
+- **Limitação:** só funciona com data completa. Com "vencimento 2026" o campo fica ausente e a regra não dispara.
+- **Limitação mantida:** prazo e alíquota de IR seguem pela diferença de anos. Em dezembro de 2026, um título de janeiro de 2028 conta como 2 anos (varal, IR de 15%), embora falte pouco mais de 1. **Descartada:** contar em dias, porque mudaria vereditos já validados a dois dias da entrega.
+
+### D44. Título do Tesouro fora da base (4.3)
+- **Problema:** um título inexistente, mas com características boas, saía "recomenda" pleno.
+- **Decisão:** `R43_TESOURO_FORA_DA_BASE` dá "recomenda com condição" quando `fonte_dados = texto`. A condição é confirmar que o título existe e está à venda. As outras regras seguem valendo: vencimento de 2040 em diante continua reprovado.
+
+### D45. Ticker com final 3 a 8 é tratado como ação
+- **Decisão:** sem dado de ações na base, a classe vem da convenção de códigos da B3 (final 3 a 8). A resposta diz que não encontrou dados e que não confirmou se o código existe. O final é característica do tipo de papel, não nome de ativo.
+- **Limitação:** código inexistente com esse final também recebe a regra 4.6, que é sempre com condição.
+- **Final 11 não define classe:** pode ser FII, ETF ou unit. Fora da base, a resposta só diz que não encontrou.
+
+### D46. Previdência e dólar (4.1)
+- **Decisão:** duas regras só com efeito de condição, `R41_PREVIDENCIA` e `R41_DOLAR`. O texto segue a ordem de alocação da 4.1 e não traz nenhum critério além dela (nem taxa, nem PGBL ou VGBL, nem percentual em dólar).
+- **Reserva:** pedido de previdência ou dólar para a reserva de emergência continua "não recomenda", pela regra da 4.2 (D9).
+
+### D47. Parser: na dúvida, perguntar
+- **Emissor:** só é aceito sem perguntar quando o nome digitado é igual a um apelido ou nome do cadastro, descontados termos genéricos ("banco", "S.A."). Nome parcial, com palavra a mais ou com erro de digitação vira lista para o usuário escolher. Assim um banco desconhecido cujo nome contém o de um grande nunca herda o segmento dele.
+- **Distribuidor:** "pela X", "via X" ou "na X" depois de outro nome é quem vende, não quem emite.
+- **Nome nunca decide:** o nome só serve para achar a linha na base. O motor recebe características.
+- **Prazo do objetivo em meses** é arredondado para baixo, com mínimo de 1 ano, porque 0 significa reserva de emergência.
+- **Fora:** LLM. Texto que as expressões regulares não entendem volta como "não identifiquei", com o que foi lido.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).
 - **Cadastro da B3:** a lista de FIIs, com ticker e CNPJ, vem de um serviço do site da B3 que não é uma API documentada. Se o formato mudar, a etapa do ETL falha com erro claro e a base fica com a última carga boa (D37).
 - **Inquilinos e regiões do FII são aproximações** do informe trimestral (D39). Vacância acima de 50% não é exibida, mesmo quando é real.
-- **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente não é detectado como vencido (D29).
+- **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente só é detectado quando a data completa é conhecida (D29, D43).
 - **Imóvel rural por busca de texto:** a busca erra nos dois sentidos. Fazenda com outro nome não é marcada, e um galpão urbano chamado "Fazenda" é. Um falso positivo custa uma condição a mais, nunca uma reprovação sem o termo "Fiagro" (D35).
 - **Debênture e outros créditos privados:** não há tabela de porte de empresas, então o emissor nunca é reconhecido e a resposta é "não recomenda" por falta de dados (D36).
