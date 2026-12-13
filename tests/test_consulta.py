@@ -114,3 +114,12 @@ def test_tesouro_le_o_historico_pela_chave_e_nao_pelo_nome():
                   HOJE, lambda sql, p: pedidos.append((sql, p)) or pd.DataFrame())
     assert len(pedidos) == 3 and not any("Nome" in str(p) for _, p in pedidos)
     assert historico.ler("acao", {}, HOJE, None) is None
+
+
+@pytest.mark.parametrize("texto, prazo", [(TEXTO, 0), (TEXTO + " para reserva de emergência", None)])
+def test_reserva_segue_o_parametro_da_base(abrir, linhas_parametros, texto, prazo):
+    next(p for p in linhas_parametros if p["chave"] == "prazo_reserva_anos")["valor"] = "1"
+    abrir()
+    r = consulta.consultar(texto, HOJE, prazo=prazo)
+    assert r["avaliacao"]["caracteristicas"]["prazo_objetivo_anos"] == 1
+    assert r["avaliacao"]["objetivo"] == "reserva de emergência"

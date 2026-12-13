@@ -33,6 +33,9 @@ def analisar(texto, base, hoje: date, escolha: dict | None = None, prazo_objetiv
             r["caracteristicas"][campo] = valor
     if r["status"] == IDENTIFICADO:
         regras, parametros = carregar(base.regras(), base.parametros())
+        # Na entrada, 0 é o sinal de "reserva de emergência"; o valor que as regras comparam é dado.
+        if r["caracteristicas"].get("prazo_objetivo_anos") == 0:
+            r["caracteristicas"]["prazo_objetivo_anos"] = parametros.get("prazo_reserva_anos", 0)
         r["avaliacao"] = avaliar(r["caracteristicas"], regras, parametros, hoje.year)
     r["mensagem"] = _mensagem(r)
     return r
