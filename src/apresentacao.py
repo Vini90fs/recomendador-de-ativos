@@ -135,7 +135,7 @@ def lidas(c: dict) -> list[tuple[str, str]]:
     """Características conhecidas, com rótulo. Serve a qualquer classe."""
     formatos = {"taxa": lambda v: taxa({"taxa": v, "indexador": c.get("indexador")}), "percentual_cdi": pct,
                 "rentab_vs_cdi_12m": pct, "liquidez_dias": liquidez, "vencimento_ano": str, "emissor": str, "setor": str,
-                "emissor_segmento": lambda v: v if v != "governo" else "Governo", "gestor_segmento": str}
+                "emissor_segmento": str, "gestor_segmento": str}
 
     def valor(k, v):
         if k in formatos:
@@ -155,8 +155,9 @@ def _renda_fixa(c, d, r):
 
 
 def _tesouro(c, d, r):
-    if not d:
-        return _renda_fixa(c, d, r)
+    if not d:  # fora da base: só o que é da classe ou veio do texto. O emissor de todo título público é o mesmo.
+        return [("Título", r.get("nome") or NAO_INFORMADO), ("Emissor", "Tesouro Nacional"),
+                *(x for x in _renda_fixa(c, d, r) if x[0] not in ("Produto", "Emissor", "Segmento do emissor (BCB)", "Liquidez"))]
     return [("Título", d.get("titulo") or d["tipo_titulo"]), ("Emissor", d.get("emissor") or NAO_INFORMADO),
             ("Indexador", nome(d.get("indexador"))),
             ("Vencimento", data(d["vencimento"])), ("Taxa de compra", taxa({**d, "taxa": d.get("taxa_compra")})),
@@ -266,6 +267,8 @@ def periodos(h: dict) -> dict[str, tuple]:
 def tabela_janelas(h: dict) -> list[dict]:
     """Uma linha por janela de 12, 24 e 36 meses. Janela nula aparece com o motivo."""
     rotulo = BENCHMARKS.get(h["benchmark"], "Benchmark")
+    if h["benchmark"] == "ipca":  # o período da linha é o do título; o IPCA só existe por mês inteiro
+        rotulo += " (meses cheios)"
     linhas = []
     for j in h["janelas"]:
         tem = j.get("rentabilidade") is not None

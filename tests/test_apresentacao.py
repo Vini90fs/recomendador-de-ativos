@@ -76,3 +76,17 @@ def test_numeros_em_portugues_e_texto_escapado():
     assert ap.reais(1234567.891) == "R$ 1.234.567,89" and ap.pct(0.0970, 2) == "9,70%"
     assert ap.taxa({"indexador": "ipca", "taxa": 0.065}) == "IPCA + 6,50% ao ano"
     assert ap.escapar("R$ [a](b)") == r"R\$ \[a\]\(b\)"
+
+
+def test_tesouro_fora_da_base_mostra_o_emissor_e_nao_um_segmento_do_bcb():
+    t = dict(ap.fundamentos({"nome": "Título X", "dados": None, "vencimento": None, "caracteristicas": {
+        "classe": "tesouro", "emissor_segmento": "governo", "indexador": "ipca", "vencimento_ano": 2041, "isento_ir": False}}))
+    assert t["Emissor"] == "Tesouro Nacional" and t["Título"] == "Título X" and t["Vencimento"] == "2041"
+    assert not any("BCB" in k for k in t)
+
+
+def test_tabela_contra_o_ipca_avisa_que_sao_meses_cheios():
+    calculada = {"janela_meses": 12, "rentabilidade": 0.1, "rentabilidade_benchmark": 0.05, "motivo_nulo": None,
+                 "data_inicio": date(2025, 12, 10), "data_ref": date(2026, 12, 10)}
+    assert ap.tabela_janelas(historico([("2026-01-02", 1)], [calculada], nome="ipca"))[0]["IPCA (meses cheios)"] == "5,0%"
+    assert "CDI" in ap.tabela_janelas(historico([("2026-01-02", 1)], [calculada]))[0]
