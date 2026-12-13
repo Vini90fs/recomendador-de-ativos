@@ -7,7 +7,7 @@ import pandas as pd
 
 from src.data.ativos import registros
 
-MESES = 37  # a maior janela (36) e a folga do início
+MESES = 38  # a maior janela (36) e a folga do início: o IPCA precisa do mês anterior inteiro
 BENCHMARK_DA_CLASSE = {"fii": "ifix_proxy", "fundo": "cdi"}  # no Tesouro, vem de cada título
 
 _JANELAS = "SELECT janela_meses, data_ref, data_inicio, rentabilidade, {extra} motivo_nulo FROM arko.gold.{tabela} WHERE {filtro}"

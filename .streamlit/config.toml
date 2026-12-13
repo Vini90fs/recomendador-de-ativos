@@ -1,3 +1,7 @@
 [client]
 # Detalhe de erro só no log do servidor, nunca na tela.
 showErrorDetails = "none"
+
+[theme]
+# As cores do gráfico foram validadas para fundo claro.
+base = "light"
