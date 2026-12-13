@@ -12,6 +12,8 @@ O app no Streamlit Community Cloud entra no Databricks com um service principal 
 
 Cada consulta feita no app grava uma linha em `arko.gold.auditoria`: hora, **texto digitado** (até 500 caracteres), características lidas, veredito e regras. A aba Auditoria é pública, então não digite dados pessoais.
 
+- **O que a aba mostra:** só as 100 consultas mais recentes em que um ativo foi identificado, e o número das que ficaram ocultas (texto não entendido ou à espera de escolha). A tabela guarda todas.
+- **Limite:** isso reduz o risco de texto impróprio na tela, mas não o elimina. Um CDB com nome de banco inventado conta como ativo identificado e aparece.
 - **Criação:** `python scripts/criar_auditoria.py --executar`, uma vez, com a credencial do dono. Não faz parte do ETL, que regrava as tabelas dele inteiras.
 - **Escrita do app:** ``GRANT MODIFY ON TABLE arko.gold.auditoria TO `APPLICATION_ID` ``, só nessa tabela. Ela é `delta.appendOnly`, ou seja, recusa UPDATE e DELETE.
 

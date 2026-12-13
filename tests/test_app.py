@@ -1,13 +1,15 @@
 """Tela do app com a consulta simulada (AppTest, sem Databricks)."""
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
 import src.consulta
-import src.data.auditoria
+import src.data.db
 from src.analise import analisar
 from src.data.db import FalhaNaBase
 from src.engine import ConfiguracaoInvalida
@@ -138,6 +140,26 @@ def test_falha_no_historico_e_na_auditoria_mantem_o_veredito(tela):
     tela.extras.update(historico=None, historico_falhou=True, auditada=False)
     t = analisar_na_tela(tela, "ABCD11")
     assert t.success and "Não consegui consultar o histórico" in textos(t) and "não foi registrada" in textos(t)
+
+
+def test_auditoria_mostra_so_identificados_e_conta_os_ocultos(tela, monkeypatch):
+    @contextmanager
+    def conexao():
+        yield SimpleNamespace(query=consulta_falsa)
+
+    def consulta_falsa(sql, params=None):
+        if "count(*)" in sql:
+            return pd.DataFrame({"n": [3]})
+        assert "status = 'identificado'" in sql
+        return pd.DataFrame([{"quando": "13/12/2026 10:00:00", "entrada": "CDB X", "status": "identificado",
+                              "veredito": "nao_recomenda", "objetivo": None, "caracteristicas": "{}",
+                              "regras": '[{"secao": "4.3", "nome": "Regra"}]'}])
+    monkeypatch.setattr(src.data.db, "conexao", conexao)
+    tela.session_state["abas"] = "Auditoria"
+    tela.run()
+    assert not tela.exception and any("Consultas ocultas: 3" in c.value for c in tela.caption)
+    linha = tela.dataframe[0].value.iloc[0]
+    assert linha["Veredito"] == "⛔ Não recomenda" and linha["Regras"] == "4.3 Regra"
 
 
 def test_falha_ao_montar_a_tela_vira_frase(monkeypatch):

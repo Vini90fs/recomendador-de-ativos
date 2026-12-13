@@ -389,6 +389,10 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **"NENHUM destes"** aparece em toda lista de candidatos, menos quando o texto tem dois ativos e a pessoa só escolhe qual analisar primeiro.
 - **Cache:** nenhum. Abrir a conexão custa cerca de 2 s, e cada análise usa uma só.
 
+### D51. O que a aba pública de auditoria mostra
+- **Decisão (aprovada pelo usuário):** só as consultas em que um ativo foi identificado, com o número das que ficaram ocultas. A tabela guarda todas. **Motivo:** o link é público, e a tabela recusa apagar linhas.
+- **Limite aceito:** um texto impróprio que se pareça com um ativo, como um CDB de banco inventado, ainda aparece.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).

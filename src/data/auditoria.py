@@ -12,7 +12,8 @@ SQL_GRAVAR = """INSERT INTO arko.gold.auditoria
 VALUES (:consulta_id, current_timestamp(), :entrada, :status, :caracteristicas, :veredito, :objetivo, :regras)"""
 SQL_RECENTES = """SELECT date_format(from_utc_timestamp(consultado_em, 'America/Sao_Paulo'), 'dd/MM/yyyy HH:mm:ss') AS quando,
   entrada, status, veredito, objetivo, regras, caracteristicas
-FROM arko.gold.auditoria ORDER BY consultado_em DESC LIMIT 100"""
+FROM arko.gold.auditoria WHERE status = 'identificado' ORDER BY consultado_em DESC LIMIT 100"""
+SQL_OCULTAS = "SELECT count(*) AS n FROM arko.gold.auditoria WHERE status <> 'identificado'"
 
 
 def linha(entrada: str, r: dict) -> dict:
@@ -35,5 +36,6 @@ def gravar(entrada: str, r: dict, executar) -> None:
     executar(SQL_GRAVAR, linha(entrada, r))
 
 
-def recentes(consultar) -> list[dict]:
-    return registros(consultar(SQL_RECENTES))
+def recentes(consultar) -> tuple[list[dict], int]:
+    """(consultas com ativo identificado, quantas das outras existem). A aba é pública: texto que não virou ativo só é contado."""
+    return registros(consultar(SQL_RECENTES)), int(consultar(SQL_OCULTAS)["n"].iloc[0])

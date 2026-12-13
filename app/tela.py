@@ -238,21 +238,23 @@ def mostrar_resposta(r: dict) -> None:
 
 @protegido
 def mostrar_auditoria() -> None:
-    st.write("As 100 consultas mais recentes, lidas do Databricks. Esta aba é pública.")
+    st.write("As 100 consultas mais recentes com ativo identificado, lidas do Databricks. Esta aba é pública.")
     st.button("Atualizar")
     with st.spinner(ESPERA):
         with db.conexao() as sessao:
-            linhas = auditoria.recentes(sessao.query)
+            linhas, ocultas = auditoria.recentes(sessao.query)
+    if ocultas:
+        st.caption(f"Consultas ocultas: {ap.numero(ocultas)}. São as que não chegaram a um ativo (texto não entendido ou à espera "
+                   "de escolha). Continuam guardadas na tabela.")
     if not linhas:
-        st.info("Nenhuma consulta registrada ainda.")
+        st.info("Nenhuma consulta com ativo identificado ainda.")
         return
 
     def regras(x: dict) -> str:
         return "; ".join(f"{g['secao']} {g['nome']}" for g in json.loads(x["regras"] or "[]"))
     vereditos = {k: v[1] for k, v in VEREDITOS.items()}
-    sem_veredito = {"escolher": "Aguardando escolha", "nao_identificado": "Não identificado"}
     st.dataframe([{"Quando (Brasília)": x["quando"], "Entrada": x["entrada"],
-                   "Veredito": vereditos.get(x["veredito"]) or sem_veredito.get(x["status"], x["status"]),
+                   "Veredito": vereditos.get(x["veredito"], x["veredito"]),
                    "Objetivo": x["objetivo"] or "—", "Regras": regras(x) or "—", "Características": x["caracteristicas"]}
                   for x in linhas], hide_index=True, width="stretch")
 
@@ -263,12 +265,12 @@ def mostrar() -> None:
     except Exception:
         log.exception("Falha ao ler os segredos da hospedagem")
 
-    aba_analise, aba_auditoria = st.tabs(["Analisar", "Auditoria"], on_change="rerun")
+    aba_analise, aba_auditoria = st.tabs(["Analisar", "Auditoria"], on_change="rerun", key="abas")
     with aba_analise:
         with st.form("entrada"):
             texto = st.text_input("Que ativo você quer analisar?", max_chars=300,
                                   placeholder="Ex.: CDB do banco tal, 110% do CDI, vencimento 2028; ou o código de um FII; ou o nome de um fundo")
-            st.caption("🔓 O que você digitar fica registrado e aparece na aba Auditoria, que é pública. Não escreva dados pessoais.")
+            st.caption("🔓 O que você digitar fica registrado e pode aparecer na aba Auditoria, que é pública. Não escreva dados pessoais.")
             coluna_prazo, coluna_perfil = st.columns(2)
             prazo = coluna_prazo.selectbox("Para quando é o dinheiro? (opcional)", list(PRAZOS))
             perfil = coluna_perfil.selectbox("Seu perfil (opcional)", list(PERFIS))
