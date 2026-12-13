@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import dataclass
 
 from src.data.ativos import registros
 
@@ -36,6 +37,13 @@ def gravar(entrada: str, r: dict, executar) -> None:
     executar(SQL_GRAVAR, linha(entrada, r))
 
 
-def recentes(consultar) -> tuple[list[dict], int]:
-    """(consultas com ativo identificado, quantas das outras existem). A aba é pública: texto que não virou ativo só é contado."""
-    return registros(consultar(SQL_RECENTES)), int(consultar(SQL_OCULTAS)["n"].iloc[0])
+@dataclass(frozen=True)
+class Recentes:
+    """O que a aba pública mostra: consultas com ativo identificado e quantas das outras existem (D51)."""
+    linhas: list[dict]
+    ocultas: int
+
+
+def recentes(consultar) -> Recentes:
+    contagem = registros(consultar(SQL_OCULTAS))
+    return Recentes(linhas=registros(consultar(SQL_RECENTES)), ocultas=int(contagem[0]["n"]) if contagem else 0)

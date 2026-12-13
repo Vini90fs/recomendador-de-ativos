@@ -242,11 +242,11 @@ def mostrar_auditoria() -> None:
     st.button("Atualizar")
     with st.spinner(ESPERA):
         with db.conexao() as sessao:
-            linhas, ocultas = auditoria.recentes(sessao.query)
-    if ocultas:
-        st.caption(f"Consultas ocultas: {ap.numero(ocultas)}. São as que não chegaram a um ativo (texto não entendido ou à espera "
+            recentes = auditoria.recentes(sessao.query)
+    if recentes.ocultas:
+        st.caption(f"Consultas ocultas: {ap.numero(recentes.ocultas)}. São as que não chegaram a um ativo (texto não entendido ou à espera "
                    "de escolha). Continuam guardadas na tabela.")
-    if not linhas:
+    if not recentes.linhas:
         st.info("Nenhuma consulta com ativo identificado ainda.")
         return
 
@@ -256,7 +256,7 @@ def mostrar_auditoria() -> None:
     st.dataframe([{"Quando (Brasília)": x["quando"], "Entrada": x["entrada"],
                    "Veredito": vereditos.get(x["veredito"], x["veredito"]),
                    "Objetivo": x["objetivo"] or "—", "Regras": regras(x) or "—", "Características": x["caracteristicas"]}
-                  for x in linhas], hide_index=True, width="stretch")
+                  for x in recentes.linhas], hide_index=True, width="stretch")
 
 
 def mostrar() -> None:

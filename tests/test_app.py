@@ -142,24 +142,40 @@ def test_falha_no_historico_e_na_auditoria_mantem_o_veredito(tela):
     assert t.success and "Não consegui consultar o histórico" in textos(t) and "não foi registrada" in textos(t)
 
 
-def test_auditoria_mostra_so_identificados_e_conta_os_ocultos(tela, monkeypatch):
-    @contextmanager
-    def conexao():
-        yield SimpleNamespace(query=consulta_falsa)
+LINHA_AUDITORIA = {"quando": "13/12/2026 10:00:00", "entrada": "CDB X", "status": "identificado", "veredito": "nao_recomenda",
+                   "objetivo": None, "caracteristicas": "{}", "regras": '[{"secao": "4.3", "nome": "Regra"}]'}
+
+
+@pytest.mark.parametrize("linhas, contagem, ocultas", [
+    (pd.DataFrame([LINHA_AUDITORIA] * 6), pd.DataFrame({"n": [3]}), 3),
+    (pd.DataFrame(columns=list(LINHA_AUDITORIA)), pd.DataFrame({"n": [2]}), 2),
+    (pd.DataFrame(columns=list(LINHA_AUDITORIA)), pd.DataFrame({"n": [0]}), 0),
+    (pd.DataFrame(), pd.DataFrame(), 0),
+], ids=["linhas_e_ocultas", "so_ocultas", "nenhuma_linha", "base_vazia"])
+def test_aba_auditoria_com_a_recentes_real(tela, monkeypatch, linhas, contagem, ocultas):
+    """Só a consulta ao banco é falsa: recentes() e a tela são as de verdade, e precisam concordar no formato."""
+    pedidos = []
 
     def consulta_falsa(sql, params=None):
-        if "count(*)" in sql:
-            return pd.DataFrame({"n": [3]})
-        assert "status = 'identificado'" in sql
-        return pd.DataFrame([{"quando": "13/12/2026 10:00:00", "entrada": "CDB X", "status": "identificado",
-                              "veredito": "nao_recomenda", "objetivo": None, "caracteristicas": "{}",
-                              "regras": '[{"secao": "4.3", "nome": "Regra"}]'}])
+        pedidos.append(sql)
+        return contagem if "count(*)" in sql else linhas
+
+    @contextmanager
+    def conexao():
+        yield SimpleNamespace(query=consulta_falsa)  # sem execute: se a aba tentasse gravar, falharia
     monkeypatch.setattr(src.data.db, "conexao", conexao)
     tela.session_state["abas"] = "Auditoria"
     tela.run()
-    assert not tela.exception and any("Consultas ocultas: 3" in c.value for c in tela.caption)
-    linha = tela.dataframe[0].value.iloc[0]
-    assert linha["Veredito"] == "⛔ Não recomenda" and linha["Regras"] == "4.3 Regra"
+    assert not tela.exception and not tela.error
+    assert [x for x in pedidos if "count(*)" not in x and "status = 'identificado'" in x]
+    legendas = [c.value for c in tela.caption if "Consultas ocultas" in c.value]
+    assert len(legendas) == (1 if ocultas else 0) and all(f"ocultas: {ocultas}." in x for x in legendas)
+    if len(linhas):
+        mostrada = tela.dataframe[0].value
+        assert len(mostrada) == len(linhas)
+        assert mostrada.iloc[0]["Veredito"] == "⛔ Não recomenda" and mostrada.iloc[0]["Regras"] == "4.3 Regra"
+    else:
+        assert not tela.dataframe and any("Nenhuma consulta com ativo identificado" in x.value for x in tela.info)
 
 
 def test_falha_ao_montar_a_tela_vira_frase(monkeypatch):
