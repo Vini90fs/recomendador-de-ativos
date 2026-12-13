@@ -1,5 +1,13 @@
 # recomendador-de-ativos
 
+## Credencial do app publicado
+
+O app no Streamlit Community Cloud entra no Databricks com um service principal só dele, por OAuth. As quatro chaves ficam em **Settings > Secrets** do app (nomes em `.env.example`) e nunca no repositório.
+
+- **Permissões no Unity Catalog:** `USE CATALOG` em `arko`, `USE SCHEMA` e `SELECT` só em `arko.gold`. No SQL Warehouse, `Can use`. Entitlement: só Databricks SQL.
+- **Escopo do segredo:** `sql` com "Full access". "Restricted query" não funciona com o conector Python (`access_denied` ao abrir a sessão).
+- **Validade:** o segredo vence em **31/12/2026**, e o app para de ler a base nesse dia. Para revogar antes, depois da apresentação: Databricks > Settings > Identity and access > Service principals > Manage > o service principal do app > Secrets > apagar o segredo.
+
 ## Limitações
 
 - **Cadastro de FIIs da B3:** a lista de fundos, com ticker e CNPJ, vem do serviço usado pela página "Fundos listados" da B3, que não é uma API documentada. Se o formato mudar, a etapa `15_bronze_b3_fundos` falha com uma mensagem que diz o que mudou e onde ajustar, sem gravar nada. O app continua com os dados da última carga boa.

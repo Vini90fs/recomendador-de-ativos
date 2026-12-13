@@ -367,6 +367,14 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Prazo do objetivo em meses** é arredondado para baixo, com mínimo de 1 ano, porque 0 significa reserva de emergência.
 - **Fora:** LLM. Texto que as expressões regulares não entendem volta como "não identifiquei", com o que foi lido.
 
+## Fase 6: app e hospedagem (13/12/2026, aprovadas pelo usuário)
+
+### D48. Credencial do app: service principal com o mínimo de acesso
+- **Decisão:** o app publicado entra com um service principal só dele, por OAuth, e nunca com o token pessoal do dono, que carregaria todos os poderes dele.
+- **O que limita o acesso:** o Unity Catalog (`USE CATALOG` em `arko`, `USE SCHEMA` e `SELECT` só em `arko.gold`), o escopo `sql` do segredo e o entitlement, que é só o de Databricks SQL. No warehouse, `Can use`.
+- **Escopo `sql` com "Full access":** a opção "Restricted query" (`sql:restricted-query`) não funciona com o conector Python, que recebe `access_denied` ao abrir a sessão (`OpenSession`). "Full access" vale só para a API de SQL; quais dados o app lê continua sendo decidido pelo Unity Catalog.
+- **Validade:** o segredo foi criado com 18 dias e vence em 31/12/2026. Deve ser revogado depois da apresentação (README).
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).
