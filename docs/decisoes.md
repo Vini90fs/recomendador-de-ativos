@@ -302,7 +302,33 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Região é a UF** lida no endereço. Endereço sem UF fica nulo, não zero: se as UFs lidas não bastam para o mínimo e há endereço ilegível, `n_regioes` fica nulo e o FII recebe condição, não reprovação.
 - **Vacância:** parte dos fundos preenche o campo ao contrário (1 = ocupado) e não dá para saber quais. Acima de `fii_max_vacancia_confiavel` (50%) ela fica nula. Nenhuma regra usa vacância.
 
+### D40. Dividend yield do FII: preço de mercado na resposta, CVM só para conferir
+- **A divergência:** no HGLG11, em 12/12/2026, o DY de 12 meses é 9,70% pelo Yahoo e 8,01% pela CVM. Os dois estão certos, com bases diferentes:
+
+| Base | Conta | DY |
+|---|---|---|
+| Preço de mercado | R$ 13,55 de proventos / R$ 139,75 | 9,70% |
+| Cota patrimonial, proventos do Yahoo | soma de provento do mês / cota patrimonial do mês (perto de R$ 166), nov/2025 a out/2026 | 8,12% |
+| Cota patrimonial, campo da CVM | soma de `Percentual_Dividend_Yield_Mes` nos mesmos meses | 8,01% |
+
+  Na mesma base a diferença cai de 1,69 para 0,11 ponto. O resto do caminho até 9,70% é o preço: a cota negocia abaixo do valor patrimonial.
+- **Na resposta ao usuário entra o DY sobre o preço:** proventos com data ex nos últimos 12 meses / último fechamento. É o que recebe quem compra hoje, e o campo da CVM falha demais: 273 dos 613 fundos têm algum mês zerado ou ausente, e 22 têm valor impossível (um chega a 137% num mês).
+- **A CVM vira conferência:** `silver.fii_dy` guarda os dois DY na base patrimonial, e `dq_checks` avisa se menos de 80% baterem. No ensaio, 136 de 151 comparáveis (90%) ficam a até 1 ponto e 121 (80%) a até 0,5.
+- **Mês do provento:** o da data-com (último pregão antes da data ex). A cota patrimonial é ajustada pelos desdobramentos, como o Yahoo já faz com os proventos.
+- **DY nulo sempre tem motivo:** sem histórico de preço, sem negócio há mais de 30 dias, menos de 12 meses de histórico, nenhum provento na fonte (nunca "0%") ou salto de preço acima de 50% na janela.
+- **DY alto não é renda garantida:** a soma inclui amortização e pagamento extraordinário, e preço em queda infla o resultado. O DY não entra em nenhuma regra.
+- **Fonte:** Yahoo Finance (chart v8), que **não é API oficial**. Uma passada por carga, 0,3 s entre chamadas e até 3 novas tentativas curtas (2, 5 e 10 s), só em erro de rede, HTTP 429 ou 5xx. Símbolo desconhecido (404) vira AVISO. Param a carga, antes de gravar: benchmark sem preço, 5 falhas seguidas, mais de 5% de falhas ou mais de 40% sem preço.
+- **Conferência com a B3:** todos os 447 fundos que negociaram de setembro a novembro de 2026 têm preço no Yahoo. Em 20.565 pregões comparados com o COTAHIST, 94% são iguais e 2,4% diferem em mais de 1%, em fundos de pouca liquidez.
+- **Erros do Yahoo corrigidos na silver:** até 5 pregões com o preço 10 vezes ou mais fora de escala, que depois volta, são descartados (8 de 298 mil no ensaio). O `fechamento_ajustado` do Yahoo não é usado: um preço errado na véspera de um provento estraga a série inteira para trás, e aconteceu com um dos maiores FIIs. O ajuste é recalculado com os proventos e bate com o do Yahoo em 486 de 497 símbolos (até 2%).
+
+### D41. Benchmark de FII: ETF que replica o IFIX
+- **Decisão:** o benchmark `ifix_proxy` é um ETF, porque o Yahoo não tem histórico do IFIX. O símbolo fica só em `etl/seeds/ref_benchmarks.csv`. `check_no_hardcode` reprova o símbolo, ou só as letras dele, em qualquer outro arquivo de `src/`, `app/`, `etl/` e `resources/`.
+- **Comparação justa:** o ETF reinveste os proventos, então a variação da cota já é retorno total. O FII é comparado pelo `fechamento_ajustado`, que também reinveste. A tela diz que é um ETF, não o índice: a taxa do ETF fica dentro do número.
+- **Tabelas próprias:** `gold.benchmarks_mercado` e `gold.benchmark_mercado_rentabilidade`. A `30_gold_benchmarks` depende do SGS e regrava a tabela dela inteira.
+
 ## Limitações a citar no README
+- **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
+- **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).
 - **Cadastro da B3:** a lista de FIIs, com ticker e CNPJ, vem de um serviço do site da B3 que não é uma API documentada. Se o formato mudar, a etapa do ETL falha com erro claro e a base fica com a última carga boa (D37).
 - **Inquilinos e regiões do FII são aproximações** do informe trimestral (D39). Vacância acima de 50% não é exibida, mesmo quando é real.
 - **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente não é detectado como vencido (D29).
