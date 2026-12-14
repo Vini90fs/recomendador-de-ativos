@@ -4,7 +4,7 @@ Plataforma que responde "vale a pena?" para um ativo digitado em texto livre. El
 
 **App:** https://recomendador-ativos-vini.streamlit.app
 
-> Se o app ficou 12 horas sem visita, o Streamlit o põe para dormir: clique em **"Yes, get this app back up!"** e espere um pouco. Com o SQL Warehouse parado, a primeira consulta leva cerca de 9 s; com ele ligado, cada análise leva de 2 a 6 s.
+> Se o app ficou 12 horas sem visita, o Streamlit o põe para dormir: clique em **"Yes, get this app back up!"** e espere um pouco. Com o SQL Warehouse parado, a primeira consulta pode levar cerca de 30 segundos, como a tela avisa; com ele ligado, cada análise leva de 2 a 6 s.
 
 Experimente: `CDB Banco Itaú 100% CDI liquidez diária`, `Tesouro IPCA+ 2045`, `HGLG11`, `fundo Bradesco referenciado DI`, `CDB Banco Pequeno S.A. 130% CDI vencimento 2028`.
 
@@ -91,7 +91,7 @@ Catálogo `arko`. Os esquemas completos, com tipos e comentários, estão em [`e
 |---|---|---|
 | `regras`, `parametros` | regra; limite | `regra_id`; `chave` |
 | `ref_emissores` | instituição, com segmento e apelidos | `cnpj_raiz` |
-| `tesouro_titulos` | título do Tesouro | `tipo_titulo` + `vencimento` |
+| `tesouro_titulos` | título do Tesouro | `titulo`, o nome que o ETL monta com `tipo_titulo` + `vencimento`; o app busca por essas duas colunas |
 | `tesouro_historico`, `tesouro_rentabilidade` | título e dia; título e janela | mais `data_base`; mais `janela_meses` |
 | `fundos` | fundo ou subclasse | `fundo_id` |
 | `fundos_historico`, `fundos_rentabilidade` | fundo e dia; fundo e janela | mais `data`; mais `janela_meses` |
@@ -244,6 +244,15 @@ Todas estão em [docs/decisoes.md](docs/decisoes.md), com a seção da filosofia
 - **Renda+ e Educa+:** a base usa o ano do último pagamento, não o do nome comercial. `Renda+ 2050` abre uma lista de títulos para escolher.
 
 As demais estão no fim de [docs/decisoes.md](docs/decisoes.md).
+
+### Onde o app decide diferente do texto do enunciado, e por quê
+
+Os motivos completos estão em [docs/decisoes.md](docs/decisoes.md), nos trechos citados em cada item.
+
+- **Tesouro Selic no varal de vencimentos:** o enunciado diz que pós-fixado entra por CDB de banco grande (4.3). O app também recomenda o Tesouro Selic que se encaixa no varal, porque leu essa frase como um limite para títulos de banco, não como proibição do Tesouro Selic ("Decisões de implementação").
+- **Liquidez de fundo para 2 anos ou mais:** o enunciado fala em D+30 ou mais (4.4). O app leu isso como permissão, não como exigência: um fundo que paga antes não é reprovado por isso. Em fundo de renda fixa, quando a pessoa informa esse prazo, a resposta pede para comparar com renda fixa direta ("Decisões de implementação" e D11).
+- **Um vencimento por ano, nunca tudo travado por 10 anos:** é uma regra sobre a carteira inteira (4.3), e o app avalia um ativo por vez. Por isso ela aparece só como orientação no texto da regra do varal e não muda o veredito ("Decisões de implementação").
+- **Fundo de ações comparado só com o CDI:** o enunciado pede a comparação conforme a classe e cita o Ibovespa (2.1). O app usa o CDI para todos os fundos, porque a série do Ibovespa não está na base (D25 e D26).
 
 ## Auditoria
 
