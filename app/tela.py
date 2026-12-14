@@ -259,13 +259,41 @@ def mostrar_auditoria() -> None:
                   for x in recentes.linhas], hide_index=True, width="stretch")
 
 
+def mostrar_como_usar() -> None:
+    """Só texto: não consulta a base. Os exemplos não usam nome real (regra inviolável 1)."""
+    st.markdown("O app dá um veredito sobre um ativo (**recomenda**, **recomenda com condição** ou **não recomenda**) "
+                "pelas características dele, nunca pelo nome.")
+    st.subheader("Como digitar")
+    st.markdown("""Na aba Analisar, escreva o que você sabe do ativo, trocando o que está entre `< >`:
+
+- **CDB:** `CDB Banco <nome do banco> <taxa>% CDI liquidez diária`
+- **Tesouro Direto:** `Tesouro IPCA+ <ano do vencimento>`
+- **Ação:** o código de negociação, com quatro letras e um número
+- **FII:** o código de negociação, com quatro letras e o número da cota
+- **Fundo:** `fundo <nome da gestora> Crédito Privado`""")
+    st.subheader("O que cada veredito significa")
+    st.markdown(f"""- **{VEREDITOS["recomenda"][1]}:** o ativo atende às regras da filosofia que se aplicam a ele. Quando há um objetivo \
+(para que o dinheiro serve), ele aparece junto.
+- **{VEREDITOS["recomenda_com_condicao"][1]}:** só vale se a ressalva descrita nas regras for respeitada, ou falta algum dado do ativo.
+- **{VEREDITOS["nao_recomenda"][1]}:** alguma regra reprova o ativo. Quando a filosofia aceita outra coisa no lugar, ela é indicada.
+
+Se nenhuma regra se aplicar, o app diz isso em vez de inventar um veredito.""")
+    st.subheader("O que o app não faz")
+    st.markdown("""- Não é recomendação de investimento personalizada.
+- Não conhece o seu perfil: só considera o prazo e o perfil que você informar na tela, e os dois são opcionais.
+- Não inventa dados: quando um ativo não está na base, a resposta diz isso e se apoia apenas nas características informadas.""")
+    st.subheader("Privacidade")
+    st.markdown("🔓 As consultas ficam registradas e podem aparecer na aba Auditoria, que é **pública**. "
+                "Digite apenas ativos comuns e nenhum dado pessoal.")
+
+
 def mostrar() -> None:
     try:
         st.secrets.load_if_toml_exists()  # na hospedagem, leva os segredos ao ambiente; no computador, vale o .env
     except Exception:
         log.exception("Falha ao ler os segredos da hospedagem")
 
-    aba_analise, aba_auditoria = st.tabs(["Analisar", "Auditoria"], on_change="rerun", key="abas")
+    aba_analise, aba_auditoria, aba_como_usar = st.tabs(["Analisar", "Auditoria", "Como usar"], on_change="rerun", key="abas")
     with aba_analise:
         with st.form("entrada"):
             texto = st.text_input("Que ativo você quer analisar?", max_chars=300,
@@ -286,3 +314,5 @@ def mostrar() -> None:
     with aba_auditoria:
         if aba_auditoria.open:
             mostrar_auditoria()
+    with aba_como_usar:
+        mostrar_como_usar()
