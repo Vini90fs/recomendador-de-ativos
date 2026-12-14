@@ -1,7 +1,9 @@
 """Fundos (4.2, 4.4): FIC, público-alvo restrito e liquidez ausente. Só características, nenhum nome."""
 import pytest
 
+from etl.lib.fundos import CLASSES
 from src.engine import avaliar, parametros_de_linhas
+from src.parser.vocabulario import CLASSES_FUNDO
 from tests.conftest import ANO_REFERENCIA
 
 RF_BOM = {"classe": "fundo", "classe_fundo": "renda_fixa", "historico_anos": 9, "liquidez_dias": 30,
@@ -56,10 +58,13 @@ def test_publico_qualificado_vira_condicao(regras, parametros):
     assert "R44_PUBLICO_RESTRITO" not in _avaliar(RF_BOM, regras, parametros)[1]
 
 
-def test_publico_qualificado_nao_cria_veredito_para_classe_sem_regra(regras, parametros):
-    """Fundo de ações não tem regra na filosofia: a condição de público não pode virar recomendação."""
-    r, _ = _avaliar({**RF_BOM, "classe_fundo": "acoes", "publico_alvo": "qualificado"}, regras, parametros)
-    assert r["veredito"] == "sem_regra_aplicavel"
+@pytest.mark.parametrize("publico", ["qualificado", "profissional"])
+@pytest.mark.parametrize("classe", ["acoes", "cambial"])
+def test_publico_restrito_cobre_acoes_e_cambial(classe, publico, regras, parametros):
+    r, ids = _avaliar({**RF_BOM, "classe_fundo": classe, "publico_alvo": publico}, regras, parametros)
+    assert r["veredito"] == "recomenda_com_condicao"
+    assert f"exige perfil {publico}" in ids["R44_PUBLICO_RESTRITO"]["mensagem"]
+    assert "R44_PUBLICO_RESTRITO" not in _avaliar({**RF_BOM, "classe_fundo": classe}, regras, parametros)[1]
 
 
 @pytest.mark.parametrize("prazo", [None, 0, 1, 4])
@@ -86,3 +91,60 @@ def test_fundo_di_sem_segmento_do_administrador_nao_serve_para_a_reserva(regras,
     """emissor_segmento nulo nunca conta como instituição grande."""
     r, ids = _avaliar({**DI_RESERVA, "emissor_segmento": None, "prazo_objetivo_anos": 0}, regras, parametros)
     assert r["veredito"] == "nao_recomenda" and "R42_RESERVA_FUNDO_DI" not in ids
+
+
+# --- fundo de ações e cambial (D52) ------------------------------------------------------------------
+
+@pytest.mark.parametrize("prazo", [None, 10])
+def test_fundo_de_acoes_recomenda_com_condicao_para_aposentadoria(prazo, regras, parametros):
+    r, ids = _avaliar({**RF_BOM, "classe_fundo": "acoes", "prazo_objetivo_anos": prazo}, regras, parametros)
+    assert r["veredito"] == "recomenda_com_condicao"
+    assert r["objetivo"] == "aposentadoria (longo prazo)"
+    mensagem = ids["R44_FUNDO_ACOES"]["mensagem"]
+    assert "valor for pequeno" in mensagem and "três filtros da 4.6" in mensagem and "30%" in mensagem
+
+
+@pytest.mark.parametrize("extra, regra", [
+    ({"prazo_objetivo_anos": 3}, "R41_RV_PRAZO_CURTO"),
+    ({"perfil_investidor": "iniciante"}, "R41_INICIANTE_SO_RF"),
+    ({"prazo_objetivo_anos": 0}, "R42_RESERVA_SO_PRODUTOS_ACEITOS"),
+    ({"historico_anos": 2}, "R44_HISTORICO_LONGO"),
+], ids=["prazo_curto", "iniciante", "reserva", "historico_curto"])
+def test_bloqueios_do_fundo_de_acoes_continuam_valendo(extra, regra, regras, parametros):
+    r, ids = _avaliar({**RF_BOM, "classe_fundo": "acoes", **extra}, regras, parametros)
+    assert r["veredito"] == "nao_recomenda" and regra in ids
+    assert r["objetivo"] is None and r["alternativa"]
+
+
+def test_fundo_cambial_recomenda_com_condicao_como_ultima_etapa(regras, parametros):
+    r, ids = _avaliar({**RF_BOM, "classe_fundo": "cambial"}, regras, parametros)
+    assert r["veredito"] == "recomenda_com_condicao"
+    assert r["objetivo"] == "dólar (última etapa da ordem de alocação)"
+    assert "última etapa" in ids["R41_FUNDO_CAMBIAL"]["mensagem"]
+
+
+def test_fundo_cambial_na_reserva_nao_recomenda(regras, parametros):
+    r, ids = _avaliar({**RF_BOM, "classe_fundo": "cambial", "prazo_objetivo_anos": 0}, regras, parametros)
+    assert r["veredito"] == "nao_recomenda" and "R42_RESERVA_SO_PRODUTOS_ACEITOS" in ids
+
+
+# Toda classe de fundo que o ETL ou o parser conseguem produzir, mais o fundo sem classe.
+CLASSES_POSSIVEIS = sorted({*CLASSES.values(), "di", *(c for _, c in CLASSES_FUNDO)}) + [None]
+
+
+@pytest.mark.parametrize("classe", CLASSES_POSSIVEIS)
+def test_nenhuma_classe_de_fundo_fica_sem_veredito(classe, regras, parametros):
+    """Enunciado, seção 3: veredito em toda resposta. Só a classe informada já basta para uma regra."""
+    r, _ = _avaliar({"classe": "fundo", "classe_fundo": classe}, regras, parametros)
+    assert r["veredito"] != "sem_regra_aplicavel"
+
+
+# --- alternativa do emissor reprovado (D52) ----------------------------------------------------------
+
+@pytest.mark.parametrize("segmento", ["S3", None], ids=["banco_nao_grande", "emissor_sem_dados"])
+def test_alternativa_do_cdb_de_liquidez_diaria_cita_reserva_e_prazo(segmento, regras, parametros):
+    r, _ = _avaliar({"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": segmento, "indexador": "cdi",
+                     "percentual_cdi": 1.10, "liquidez_dias": 0}, regras, parametros)
+    assert r["veredito"] == "nao_recomenda"
+    assert "Para a reserva: CDB de liquidez diária de banco grande ou fundo DI D+0" in r["alternativa"]
+    assert "Para prazo: Tesouro ou CDB pós-fixado de banco grande" in r["alternativa"]

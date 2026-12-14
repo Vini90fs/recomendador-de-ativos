@@ -280,3 +280,11 @@ def test_update_em_parametro_muda_o_veredito_pelo_texto(linhas_regras, linhas_pa
     texto = "CDB Cerrado 110% CDI 2029"
     assert analisar(texto, BaseSimulada(linhas_regras, linhas_parametros), HOJE)["avaliacao"]["veredito"] == "nao_recomenda"
     assert analisar(texto, BaseSimulada(linhas_regras, trocados), HOJE)["avaliacao"]["veredito"] == "recomenda"
+
+
+@pytest.mark.parametrize("texto, regra", [("fundo de ações", "R44_FUNDO_ACOES"), ("fundo cambial", "R41_FUNDO_CAMBIAL")])
+def test_fundo_so_com_a_classe_no_texto_tem_veredito(texto, regra, base):
+    r = analisar(texto, base, HOJE)
+    assert r["mensagem"].endswith("pelas características informadas, a regra diz:")
+    _conferir(r["avaliacao"], {"veredito": "recomenda_com_condicao", "regra": regra, "objetivo": None})
+    assert r["avaliacao"]["objetivo"]

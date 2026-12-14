@@ -109,7 +109,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 
 ## Fora desta fase
 
-- **Exceção da 4.4** ("fundo só é melhor que o ativo direto para valor financeiro pequeno ou ativo que pessoa física não compra direto, ex.: FIDC"): não implementada. O motor não recebe o valor a investir, e não há classe FIDC tratada. Fundo de renda fixa para prazo de 2 anos ou mais recebe só a condição de comparar com renda fixa direta (`R44_PREFERE_RF_DIRETA`).
+- **Exceção da 4.4** ("fundo só é melhor que o ativo direto para valor financeiro pequeno ou ativo que pessoa física não compra direto, ex.: FIDC"): não implementada como bloqueio. O motor não recebe o valor a investir, e não há classe FIDC tratada. No fundo de ações, o valor pequeno aparece como condição no texto da regra (D52). Fundo de renda fixa para prazo de 2 anos ou mais recebe só a condição de comparar com renda fixa direta (`R44_PREFERE_RF_DIRETA`).
 - **Previdência e dólar (4.1, ordem de alocação):** ficaram sem regra na Fase 1. Desde a Fase 5, cada uma tem a sua, sempre com condição: `R41_PREVIDENCIA` e `R41_DOLAR` (D46).
 - **Filtros quantitativos de ação (4.6):** ver acima.
 
@@ -178,7 +178,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Histórico:** 38 meses de informe diário (36 da janela mais longa, o mês corrente e um de folga).
 - **Motivo:** é o que uma pessoa física consegue comprar. Multimercado entra para ser reconhecido e reprovado com dados na tela, e não por falta deles.
 - **Fora da base:** fundo exclusivo, para investidor profissional, FIDC, FIP, FMP-FGTS e fundo encerrado. Recebem a resposta de "não encontrei dados". FIDC e FIP não estão no informe diário, e a CVM não tem um campo que diga "estruturado".
-- **Sem regra na filosofia:** fundo de ações ou cambial que não é FIC sai como `sem_regra_aplicavel`, salvo se o histórico curto o reprovar ou, no fundo de ações, se caírem os bloqueios da 4.1 (D31). Tabela e gráfico aparecem do mesmo jeito.
+- **Fundo de ações e cambial:** recebem condição desde a D52, salvo se outra regra os reprovar (FIC, histórico curto, reserva ou, no fundo de ações, os bloqueios da 4.1, D31) *(antes saíam como `sem_regra_aplicavel`)*.
 
 ### D22. FIC de renda fixa × fundo de fundos (4.2 × 4.4) — conflito
 - **Conflito:** a 4.4 deixa de fora fundo de fundos. A 4.2 manda a reserva para fundo DI, e 210 dos 336 fundos DI da base são FIC.
@@ -199,7 +199,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Extrato antigo:** é usado, e `data_extrato` deve aparecer na tela. Há extratos de 2015.
 - **Dias úteis ou corridos:** ficam em `liquidez_tipo_dia`; a regra compara só o número de dias.
 - **Liquidez nula** em 1.767 de 9.166 fundos: sem extrato, fundo fechado (não tem resgate) ou subclasse (pode ter prazo próprio, e o extrato é da classe). Nunca satisfaz regra de liquidez e gera a condição `R44_LIQUIDEZ_AUSENTE`. Pedido para a reserva dá "não recomenda".
-- **Público qualificado:** `R44_PUBLICO_RESTRITO` gera a condição "exige perfil qualificado". Só vale para fundo de renda fixa: num fundo de ações, sem outra regra, a condição sozinha viraria uma recomendação que a filosofia não dá.
+- **Público qualificado:** `R44_PUBLICO_RESTRITO` gera a condição "exige perfil qualificado". Vale para fundo de renda fixa, de ações e cambial *(até a D52 valia só para renda fixa, porque num fundo sem outra regra a condição sozinha viraria recomendação)*.
 
 ### D25. Cota: repetição, zero e salto
 - **Repetição na migração da RCVM 175:** entre 01/10/2024 e 22/12/2025, 11.328 pares de fundo e dia (2.706 fundos) aparecem duas vezes no informe, como `FI` e como `CLASSES - FIF`. A cota é igual em 10.993 pares e diferente em 335 (222 fundos). Em 9.617 pares tudo é igual; nos outros 1.711 muda a cota, o patrimônio ou o número de cotistas.
@@ -392,6 +392,16 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 ### D51. O que a aba pública de auditoria mostra
 - **Decisão (aprovada pelo usuário):** só as consultas em que um ativo foi identificado, com o número das que ficaram ocultas. A tabela guarda todas. **Motivo:** o link é público, e a tabela recusa apagar linhas.
 - **Limite aceito:** um texto impróprio que se pareça com um ativo, como um CDB de banco inventado, ainda aparece.
+
+### D52. Fundo de ações, fundo cambial e alternativa do emissor reprovado (14/12/2026)
+- **Problema:** fundo de ações e fundo cambial terminavam sem veredito, contra o enunciado, que pede veredito, objetivo e regras em toda resposta (seção 3).
+- **Fundo de ações** (`R44_FUNDO_ACOES`, derivada de 4.4 e 4.6): recomenda com condição, para aposentadoria. A 4.4 só vê vantagem no fundo sobre o ativo direto para valor pequeno ou ativo que a pessoa física não compra direto, e ação ela compra direto. A condição manda ficar no fundo só com valor pequeno e, fora disso, comprar ações pelos três filtros da 4.6. A alternativa vai na mensagem, porque a tela só mostra o campo `alternativa` em "não recomenda".
+- **Descartada:** "não recomenda". **Motivo:** o app não pergunta o valor a investir e não consegue afastar a exceção do valor pequeno.
+- **Fundo cambial** (`R41_FUNDO_CAMBIAL`, derivada de 4.1): recomenda com condição, como o dólar (D46), porque é a exposição a dólar da última etapa da ordem de alocação.
+- **O que continua reprovando os dois:** FIC (D22), histórico curto e pedido para a reserva. No fundo de ações, também o prazo curto e o perfil iniciante (D31).
+- **Público restrito:** `R44_PUBLICO_RESTRITO` passou a valer também para ações e cambial.
+- **Alternativa de `R43_FGC_NAO_E_CARTA_BRANCA` e `R43_FGC_EMISSOR_SEM_DADOS`:** falava só em prazo, mesmo para um CDB de liquidez diária. Agora cita a reserva (os dois produtos da 4.2) e o prazo.
+- **Resultado:** nenhuma classe de fundo que o ETL ou o parser produzem fica sem veredito (conferido por teste).
 
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).

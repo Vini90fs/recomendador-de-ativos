@@ -11,7 +11,7 @@ Experimente: `CDB Banco Itaú 100% CDI liquidez diária`, `Tesouro IPCA+ 2045`, 
 ## Três garantias
 
 1. **Nenhum julgamento por nome.** Nome, ticker e CNPJ servem só para achar a linha na base. O motor recebe características (classe, segmento do emissor, indexador, vencimento etc.). `scripts/check_no_hardcode.sh` procura nomes de ativos e instituições no código e nas regras.
-2. **Regras e limites são dados.** Vivem em `gold.regras` (53) e `gold.parametros` (58).
+2. **Regras e limites são dados.** Vivem em `gold.regras` (55) e `gold.parametros` (58).
 3. **O veredito sai só do motor.** Não há LLM em nenhuma etapa do app.
 
 ## Arquitetura
@@ -157,7 +157,7 @@ databricks bundle run etl_recomendador --only bronze_bcb_sgs,silver_bcb,gold_ben
 
 **Resultado somado:** as 47 tabelas foram regravadas; 40 saíram idênticas na repetição e 7 mudaram pelas causas explicadas na segunda execução (6 do Yahoo e a `dq_checks`). A prova foi feita em duas etapas, por causa da queda do SGS, e não numa única repetição do Job completo.
 
-**Testes:** `python -m pytest` (915) e `bash scripts/check_no_hardcode.sh`.
+**Testes:** `python -m pytest` (937) e `bash scripts/check_no_hardcode.sh`.
 
 ## Como uma regra é avaliada
 
@@ -191,7 +191,7 @@ percentual_cdi=0.93  vencimento_ano=2029  emissor_segmento=S2
 | Varal de vencimentos | 4.3 | recomenda |
 | Isentos são comparados pelo equivalente bruto | 4.3 | recomenda |
 
-**5. Resposta: não recomenda**, com as três regras na tela e a alternativa da regra que reprovou: Tesouro ou CDB pós-fixado de banco grande, dentro do varal.
+**5. Resposta: não recomenda**, com as três regras na tela e a alternativa da regra que reprovou: para a reserva, CDB de liquidez diária de banco grande ou fundo DI D+0 de instituição grande; para prazo, Tesouro ou CDB pós-fixado de banco grande, dentro do varal.
 
 Se nenhuma regra dispara, a resposta é "sem regra aplicável", nunca um veredito inventado.
 
@@ -227,7 +227,7 @@ Todas estão em [docs/decisoes.md](docs/decisoes.md), com a seção da filosofia
 ## O que ficou de fora e por quê
 
 - **Fundamentos e histórico de ações:** a prioridade foi completar FII. O código é reconhecido pela convenção da B3, sem confirmar que existe, e a resposta diz que não há dados.
-- **Exceção da seção 4.4** (fundo para valor pequeno, ou ativo que pessoa física não compra direto, como FIDC): o app não pergunta o valor a investir, e FIDC não está no informe diário da CVM.
+- **Exceção da seção 4.4** (fundo para valor pequeno, ou ativo que pessoa física não compra direto, como FIDC): o app não pergunta o valor a investir, e FIDC não está no informe diário da CVM. No fundo de ações, o valor pequeno aparece como condição da resposta (D52).
 - **Porte de empresas para crédito privado:** sem essa tabela, toda debênture sai "não recomenda" por falta de dados do emissor.
 - **Regras de carteira** (70/30, 40/40/20, 50% em tijolo): o app avalia um ativo por vez, então elas aparecem no texto da condição.
 - **Agendamento do Job:** roda sob demanda.
