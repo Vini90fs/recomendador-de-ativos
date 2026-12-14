@@ -31,8 +31,22 @@ def test_fic_de_renda_fixa_e_aceito_com_condicao_e_a_tela_diz_que_e_fic(base, re
 def test_fic_de_outra_classe_fica_de_fora(classe, regras, parametros):
     r, ids = _avaliar({**RF_BOM, "classe_fundo": classe, "eh_fic": True}, regras, parametros)
     assert r["veredito"] == "nao_recomenda"
-    assert "R44_FIC_FORA" in ids and "R44_FIC_RENDA_FIXA" not in ids
+    esperada, outra = ("R44_FIC_ACOES_FORA", "R44_FIC_FORA") if classe == "acoes" else ("R44_FIC_FORA", "R44_FIC_ACOES_FORA")
+    assert esperada in ids and outra not in ids and "R44_FIC_RENDA_FIXA" not in ids
     assert r["alternativa"]
+
+
+def test_alternativa_do_fic_de_acoes_fala_de_acoes(regras, parametros):
+    r, _ = _avaliar({**RF_BOM, "classe_fundo": "acoes", "eh_fic": True}, regras, parametros)
+    assert "um fundo de ações que não seja FIC" in r["alternativa"]
+    assert "três filtros da 4.6" in r["alternativa"] and "30%" in r["alternativa"]
+    assert "renda fixa" not in r["alternativa"].lower()
+
+
+@pytest.mark.parametrize("classe", ["multimercado", "cambial"])
+def test_alternativa_do_fic_de_outra_classe_continua_de_renda_fixa(classe, regras, parametros):
+    r, _ = _avaliar({**RF_BOM, "classe_fundo": classe, "eh_fic": True}, regras, parametros)
+    assert r["alternativa"].startswith("Renda fixa direta (Tesouro ou CDB de banco grande)")
 
 
 def test_fic_de_renda_fixa_nunca_sai_recomenda_puro(regras, parametros):

@@ -11,7 +11,7 @@ Experimente: `CDB Banco Itaú 100% CDI liquidez diária`, `Tesouro IPCA+ 2045`, 
 ## Três garantias
 
 1. **Nenhum julgamento por nome.** Nome, ticker e CNPJ servem só para achar a linha na base. O motor recebe características (classe, segmento do emissor, indexador, vencimento etc.). `scripts/check_no_hardcode.sh` procura nomes de ativos e instituições no código e nas regras.
-2. **Regras e limites são dados.** Vivem em `gold.regras` (56) e `gold.parametros` (59).
+2. **Regras e limites são dados.** Vivem em `gold.regras` (57) e `gold.parametros` (59).
 3. **O veredito sai só do motor.** Não há LLM em nenhuma etapa do app.
 
 ## Arquitetura
@@ -157,7 +157,7 @@ databricks bundle run etl_recomendador --only bronze_bcb_sgs,silver_bcb,gold_ben
 
 **Resultado somado:** as 47 tabelas foram regravadas; 40 saíram idênticas na repetição e 7 mudaram pelas causas explicadas na segunda execução (6 do Yahoo e a `dq_checks`). A prova foi feita em duas etapas, por causa da queda do SGS, e não numa única repetição do Job completo.
 
-**Testes:** `python -m pytest` (951) e `bash scripts/check_no_hardcode.sh`.
+**Testes:** `python -m pytest` (957) e `bash scripts/check_no_hardcode.sh`.
 
 ## Como uma regra é avaliada
 

@@ -34,7 +34,7 @@ def _mensagem(r: dict) -> str | None:
         return None
     inicio = f"Não encontrei dados de {r['nao_encontrado']} na base"
     if r["avaliacao"]["veredito"] == SEM_REGRA:
-        return f"{inicio}, e o que foi informado não basta para aplicar uma regra."
+        return f"{inicio}, e a filosofia não tem regra para o que foi informado. Isso não é aprovação nem reprovação."
     return f"{inicio}; pelas características informadas, a regra diz:"
 
 

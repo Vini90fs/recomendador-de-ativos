@@ -182,7 +182,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 
 ### D22. FIC de renda fixa × fundo de fundos (4.2 × 4.4) — conflito
 - **Conflito:** a 4.4 deixa de fora fundo de fundos. A 4.2 manda a reserva para fundo DI, e 210 dos 336 fundos DI da base são FIC.
-- **Decisão:** FIC de renda fixa é aceito, sempre com condição e nunca com "recomenda" puro (`R44_FIC_RENDA_FIXA`). A mensagem diz que é FIC e que a 4.4 exclui fundo de fundos. FIC de qualquer outra classe fica de fora (`R44_FIC_FORA`).
+- **Decisão:** FIC de renda fixa é aceito, sempre com condição e nunca com "recomenda" puro (`R44_FIC_RENDA_FIXA`). A mensagem diz que é FIC e que a 4.4 exclui fundo de fundos. FIC de qualquer outra classe fica de fora (`R44_FIC_FORA` e, para fundo de ações, `R44_FIC_ACOES_FORA`, D55).
 - **É dado, não código:** a lista fica em `classes_fic_aceitas`. Esvaziá-la com um UPDATE reprova todo FIC na hora, sem rodar o ETL.
 - **Descartada:** reprovar todo FIC. **Motivo:** a 4.2 quase não se aplicaria na prática, como em D1.
 
@@ -421,6 +421,12 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Custo aceito:** a resposta de ação continua sem gráfico e sem fundamentos, que o enunciado pede.
 - **Descartada (A):** histórico de preço de uma lista fixa de ações. **Motivo:** lista manual de tickers já tinha sido descartada (D37), só cobriria os códigos listados e exigiria carga nova na véspera da entrega.
 - **Descartada (B):** A mais fundamentos da CVM (DFP/ITR e FCA). **Motivo:** ingestão e validação novas não cabem no prazo, e sem cortes o veredito seria o mesmo. Fica como caminho futuro.
+
+### D55. Redação de três mensagens e alternativa do FIC de ações (14/12/2026, aprovada pelo usuário)
+- **FIC de ações:** `R44_FIC_FORA` foi dividida em duas. `R44_FIC_ACOES_FORA` cobre as classes de `classes_fundo_renda_variavel` e oferece um fundo de ações que não seja FIC, se o valor for pequeno, ou ações direto pelos três filtros da 4.6. `R44_FIC_FORA` segue com a alternativa de renda fixa para as demais classes. Veredito, efeito e prioridade não mudam. **Motivo:** quem pede um fundo de ações recebia renda fixa como alternativa.
+- **As duas regras mantêm o teste contra `classes_fic_aceitas`:** um UPDATE nessa lista continua valendo para qualquer classe.
+- **Emissor:** `R43_FGC_EMISSOR_SEM_DADOS` escrevia "do emissor não informado", e `R43_CREDITO_PRIVADO_SEM_DADOS` repetia o cabeçalho da resposta ("Não encontrei dados de" seguido do emissor). Agora a regra diz o que falta, a tabela de porte de empresas, e cita o emissor entre parênteses.
+- **Sem regra:** a resposta deixou de dizer que o informado "não basta", o que sugeria que mais dados dariam um veredito. Agora diz que a filosofia não tem regra e que isso não é aprovação nem reprovação.
 
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
