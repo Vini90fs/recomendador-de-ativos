@@ -373,7 +373,7 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Decisão:** o app publicado entra com um service principal só dele, por OAuth, e nunca com o token pessoal do dono, que carregaria todos os poderes dele.
 - **O que limita o acesso:** o Unity Catalog (`USE CATALOG` em `arko`, `USE SCHEMA` e `SELECT` só em `arko.gold`), o escopo `sql` do segredo e o entitlement, que é só o de Databricks SQL. No warehouse, `Can use`.
 - **Escopo `sql` com "Full access":** a opção "Restricted query" (`sql:restricted-query`) não funciona com o conector Python, que recebe `access_denied` ao abrir a sessão (`OpenSession`). "Full access" vale só para a API de SQL; quais dados o app lê continua sendo decidido pelo Unity Catalog.
-- **Validade:** o segredo foi criado com 18 dias e vence em 31/12/2026. Deve ser revogado depois da apresentação (README).
+- **Validade:** o segredo foi criado com 18 dias e vence em 31/12/2026. Revogar quando a Arko confirmar que não precisa mais do app no ar (README).
 
 ### D49. Histórico diário dos FIIs: visão na gold
 - **Problema:** o preço diário dos FIIs só existia em `silver.fii_precos`, e o app só lê a gold (D48).

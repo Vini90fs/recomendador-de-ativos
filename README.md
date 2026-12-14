@@ -255,6 +255,14 @@ Os motivos completos estão em [docs/decisoes.md](docs/decisoes.md), nos trechos
 - **Fundo de ações comparado só com o CDI:** o enunciado pede a comparação conforme a classe e cita o Ibovespa (2.1). O app usa o CDI para todos os fundos, porque a série do Ibovespa não está na base (D25 e D26).
 - **Fundo de crédito privado:** o enunciado só aceita crédito privado de empresa gigante (4.3), mas fala do título, não do fundo. O app aplica a mesma regra, por analogia, ao fundo cuja denominação informa crédito privado e responde "não recomenda", porque não tem os emissores da carteira. O limite é o nome: um fundo com crédito na carteira, mas sem esse termo na denominação, não é pego (D53).
 
+## Próximos passos
+
+Além dos caminhos citados em "O que ficou de fora e por quê":
+
+- **Recuperação judicial em ações:** o app não verifica se a empresa está em recuperação judicial. O próximo passo é trazer essa situação de uma fonte pública, ligada ao código pelo CNPJ, e criar a regra em `gold.regras`.
+- **Ibovespa como referência de ações:** hoje ação não tem gráfico, e a série do Ibovespa não está na base. Junto com o histórico de ações, o próximo passo é carregá-la e usá-la também nos fundos de ações. FII já é comparado a um ETF do IFIX.
+- **Base de CRA, CRI e debêntures incentivadas:** o app já os reconhece no texto e trata como isentos, mas só conhece o que foi digitado. O próximo passo é achar uma fonte pública com emissor, vencimento, indexador e preço desses papéis.
+
 ## Auditoria
 
 Cada consulta grava uma linha em `gold.auditoria`: hora, **texto digitado** (até 500 caracteres), características, veredito e regras. A aba Auditoria é **pública**, então não digite dados pessoais.
