@@ -26,6 +26,8 @@ VEREDITOS = {
 PRAZOS = {"Não informar": None, "Reserva de emergência": 0, "1 ano": 1, **{f"{n} anos": n for n in (2, 3, 4, 5, 7, 10, 15, 20, 30)}}
 PERFIS = {"Não informar": None, "Iniciante": "iniciante", "Já invisto há algum tempo": "experiente"}
 COR_ATIVO, COR_BENCHMARK = "#257de0", "#f47230"
+AVISO_ACAO = ("O app não avalia os três filtros da regra de ações (qualidade do ativo, qualidade da gestão, preço pago), "
+              "porque não há fundamentos nem histórico de ações na base. Confira os três antes de comprar.")
 
 
 def protegido(f):
@@ -213,8 +215,10 @@ def mostrar_resposta(r: dict) -> None:
         mostrar_escolha(r)
     elif r["status"] == IDENTIFICADO:
         mostrar_veredito(r)
-        mostrar_avisos(r)
         a, d = r["avaliacao"], r["dados"]
+        if a["caracteristicas"].get("classe") == "acao" and a["veredito"] in ("recomenda", "recomenda_com_condicao"):
+            st.warning(AVISO_ACAO)
+        mostrar_avisos(r)
         mostrar_regras(a)
         sem_regra = a["veredito"] == SEM_REGRA
         st.subheader("Características lidas" if sem_regra or not d else "Fundamentos")

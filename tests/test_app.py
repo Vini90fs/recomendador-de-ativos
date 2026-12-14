@@ -104,6 +104,26 @@ def test_sem_regra_nunca_aparece_como_recomendacao(tela):
     assert not t.success and not t.warning and "Características lidas" in textos(t)
 
 
+AVISO_ACAO = "não avalia os três filtros da regra de ações"
+
+
+def test_acao_com_condicao_avisa_que_os_tres_filtros_nao_sao_avaliados(tela):
+    t = analisar_na_tela(tela, "WXYZ3")
+    assert any("Recomenda com condição" in w.value for w in t.warning)
+    assert any(AVISO_ACAO in w.value for w in t.warning)
+
+
+def test_acao_reprovada_nao_mostra_o_aviso(tela):
+    tela.selectbox[0].set_value("1 ano")
+    t = analisar_na_tela(tela, "WXYZ3")
+    assert t.error[0].value.startswith("### ⛔ Não recomenda") and AVISO_ACAO not in textos(t)
+
+
+def test_fii_nao_mostra_o_aviso_de_acao(tela):
+    t = analisar_na_tela(tela, "ABCD11")
+    assert t.success and AVISO_ACAO not in textos(t)
+
+
 def test_isento_mostra_equivalente_prazo_e_compara_com_cdb_sem_consultar_de_novo(tela):
     t = analisar_na_tela(tela, "LCI Banco Alfagrande 90% CDI vencimento 2029")
     assert t.metric[0].value == "105,9% do CDI" and "3 ano(s)" in textos(t)

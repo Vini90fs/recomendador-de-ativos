@@ -415,6 +415,13 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Descartada:** reaproveitar `padrao_nome_fundo_di_exclusao`, que hoje tem a mesma expressão. **Motivo:** ele serve para classificar fundo DI no ETL, e mudar um critério mudaria o outro sem querer.
 - **Limite:** só pega o que o nome informa. Pelo cadastro da CVM, são cerca de 908 de 3.207 fundos de renda fixa, uns 28%. Um fundo com crédito na carteira e sem o termo no nome continua passando, como o BTG Crédito Corporativo.
 
+### D54. Ação sem histórico nem fundamentos, com aviso na tela (14/12/2026, aprovada pelo usuário)
+- **Decisão:** quando a classe é ação e o veredito é "recomenda" ou "recomenda com condição", a tela avisa que os três filtros da 4.6 não são avaliados e pede para conferi-los antes de comprar. Em "não recomenda" o aviso não aparece, porque pediria para conferir antes de comprar um ativo reprovado. Regras e CSV não mudam.
+- **Motivo:** o enunciado não dá cortes para os filtros, então dados novos não mudariam o veredito. Inventar um corte seria decidir por conta própria.
+- **Custo aceito:** a resposta de ação continua sem gráfico e sem fundamentos, que o enunciado pede.
+- **Descartada (A):** histórico de preço de uma lista fixa de ações. **Motivo:** lista manual de tickers já tinha sido descartada (D37), só cobriria os códigos listados e exigiria carga nova na véspera da entrega.
+- **Descartada (B):** A mais fundamentos da CVM (DFP/ITR e FCA). **Motivo:** ingestão e validação novas não cabem no prazo, e sem cortes o veredito seria o mesmo. Fica como caminho futuro.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).

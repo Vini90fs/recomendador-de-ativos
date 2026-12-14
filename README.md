@@ -226,7 +226,7 @@ Todas estão em [docs/decisoes.md](docs/decisoes.md), com a seção da filosofia
 
 ## O que ficou de fora e por quê
 
-- **Fundamentos e histórico de ações:** a prioridade foi completar FII. O código é reconhecido pela convenção da B3, sem confirmar que existe, e a resposta diz que não há dados.
+- **Fundamentos e histórico de ações:** a prioridade foi completar FII. O código é reconhecido pela convenção da B3, sem confirmar que existe, e a resposta diz que não há dados. Quando a resposta não reprova a ação, a tela também avisa que os três filtros da 4.6 não são avaliados. O enunciado não dá cortes para esses filtros, então trazer os dados não mudaria o veredito (D54). O caminho futuro é usar as demonstrações (DFP e ITR) da CVM para os fundamentos e o formulário cadastral (FCA) para ligar o código de negociação ao CNPJ.
 - **Exceção da seção 4.4** (fundo para valor pequeno, ou ativo que pessoa física não compra direto, como FIDC): o app não pergunta o valor a investir, e FIDC não está no informe diário da CVM. No fundo de ações, o valor pequeno aparece como condição da resposta (D52).
 - **Porte de empresas para crédito privado:** sem essa tabela, toda debênture sai "não recomenda" por falta de dados do emissor.
 - **Regras de carteira** (70/30, 40/40/20, 50% em tijolo): o app avalia um ativo por vez, então elas aparecem no texto da condição.
