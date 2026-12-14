@@ -52,9 +52,10 @@ def test_janela_nula_diz_o_motivo():
 def test_fundo_mostra_origem_da_classe_extrato_fic_publico_e_condominio():
     d = {"nome": "F", "classe_fundo": "di", "classe_fundo_origem": "denominacao", "eh_fic": True, "publico_alvo": "qualificado",
          "condominio": "fechado", "data_extrato": date(2024, 7, 8), "liquidez_dias": 30, "liquidez_tipo_dia": "corridos"}
-    t = dict(ap.fundamentos({"caracteristicas": {"classe": "fundo"}, "dados": d}))
+    t = dict(ap.fundamentos({"caracteristicas": {"classe": "fundo", "eh_credito_privado": True}, "dados": d}))
     assert t["Classe"] == "DI (classificado pela denominação)" and t["Data do extrato do prazo de resgate"] == "08/07/2024"
     assert t["Investe por meio de outros fundos (FIC)"] == "Sim" and t["Público-alvo"] == "Qualificado"
+    assert t["Crédito privado (pelo nome)"] == "Sim"
     assert t["Condomínio"].startswith("Fechado") and t["Prazo de resgate"] == "D+30 (dias corridos)"
     assert t["Patrimônio"] == "não informado"
 

@@ -18,7 +18,8 @@ ROTULOS = {
     "percentual_cdi": "Percentual do CDI", "vencimento_ano": "Ano de vencimento", "vencido": "Vencido",
     "liquidez_dias": "Liquidez", "isento_ir": "Isento de IR", "setor": "Setor", "tipo_fii": "Tipo do FII",
     "n_imoveis": "Imóveis", "n_inquilinos": "Inquilinos", "n_regioes": "Estados", "historico_anos": "Anos de histórico",
-    "classe_fundo": "Classe do fundo", "eh_fic": "Investe por meio de outros fundos (FIC)", "publico_alvo": "Público-alvo",
+    "classe_fundo": "Classe do fundo", "eh_fic": "Investe por meio de outros fundos (FIC)",
+    "eh_credito_privado": "Crédito privado (pelo nome)", "publico_alvo": "Público-alvo",
     "rentab_vs_cdi_12m": "Rentabilidade em 12 meses, em % do CDI", "prazo_objetivo_anos": "Prazo do objetivo (anos)",
     "perfil_investidor": "Perfil do investidor",
 }
@@ -176,6 +177,7 @@ def _fundo(c, d, r):
         return f"{d.get(nome_) or NAO_INFORMADO} ({d.get(segmento) or 'sem segmento no BCB'})"
     return [("Fundo", d["nome"]), ("CNPJ", d.get("cnpj") or NAO_INFORMADO), ("Classe", nome(d.get("classe_fundo")) + origem),
             ("Investe por meio de outros fundos (FIC)", sim_nao(d.get("eh_fic"))),
+            ("Crédito privado (pelo nome)", sim_nao(c.get("eh_credito_privado"))),
             ("Público-alvo", nome(d.get("publico_alvo"))), ("Condomínio", fechado.get(d.get("condominio"), NAO_INFORMADO)),
             ("Administrador", instituicao("administrador", "emissor_segmento")),
             ("Gestor", instituicao("gestor", "gestor_segmento")),

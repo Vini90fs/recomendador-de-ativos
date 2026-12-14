@@ -12,8 +12,8 @@ from datetime import date
 import pytest
 
 from etl.lib.fundos import ler_ref_termos
-from src.analise import analisar
-from src.engine import avaliar
+from src.analise import PADRAO_CREDITO_PRIVADO, analisar
+from src.engine import ConfiguracaoInvalida, avaliar
 from tests.conftest import SEEDS
 
 HOJE = date(2026, 12, 13)
@@ -129,9 +129,8 @@ INEDITAS = [
     _e("20_fundo_com_varios_candidatos", "fundo Horizonte crédito privado",
        {"classe": "fundo", "classe_fundo": "renda_fixa", "eh_fic": False, "publico_alvo": "geral",
         "liquidez_dias": 30, "historico_anos": 8.0, "rentab_vs_cdi_12m": 1.08, "emissor_segmento": "S1",
-        "fonte_dados": "base"},
-       "recomenda_com_condicao", "R44_FUNDO_RF_ACIMA_DO_PISO", status="escolher", objetivo="varal de vencimentos",
-       escolha=0),
+        "eh_credito_privado": True, "fonte_dados": "base"},
+       "nao_recomenda", "R44_FUNDO_CREDITO_PRIVADO", status="escolher", escolha=0),
     _e("21_cdb_prefixado", "CDB Aurora 13% a.a. 2028",
        {**CDB, "emissor_segmento": "S1", "indexador": "prefixado", "taxa": 0.13, "vencimento_ano": 2028},
        "nao_recomenda", "R43_PRE_IPCA_VIA_TESOURO"),
@@ -232,7 +231,7 @@ ENUNCIADO = {
     ("CDB Banco Inter 110% CDI liquidez diária", None, "nao_recomenda", None, "R43_FGC_NAO_E_CARTA_BRANCA", True),
     ("Tesouro IPCA+ 2035", None, "recomenda", "varal de vencimentos", "R43_IPCA_LONGO_PRAZO", True),
     ("PETR4", None, "recomenda_com_condicao", "aposentadoria", "R46_FILTROS_ACAO", False),
-    ("fundo XP Crédito Privado", 0, "recomenda_com_condicao", "varal de vencimentos", "R44_FUNDO_RF_ACIMA_DO_PISO", True),
+    ("fundo XP Crédito Privado", 0, "nao_recomenda", None, "R44_FUNDO_CREDITO_PRIVADO", True),
     ("fundo XP Crédito Privado", 1, "nao_recomenda", None, "R44_PISO_CDI", True),
     # seção 5 (o FII também é da 2.1)
     ("CDB Banco Itaú 100% CDI liquidez diária", None, "recomenda_com_condicao", "reserva de emergência",
@@ -288,3 +287,82 @@ def test_fundo_so_com_a_classe_no_texto_tem_veredito(texto, regra, base):
     assert r["mensagem"].endswith("pelas características informadas, a regra diz:")
     _conferir(r["avaliacao"], {"veredito": "recomenda_com_condicao", "regra": regra, "objetivo": None})
     assert r["avaliacao"]["objetivo"]
+
+
+# ------------------------------------------------------------------ fundo de crédito privado pela denominação (D53)
+# Denominações só para exercitar o padrão; os números são simulados.
+
+REGRA_CP = "R44_FUNDO_CREDITO_PRIVADO"
+
+
+def _fundo_chamado(nome, regras, parametros, **campos):
+    fundo = {**FUNDOS[0], "fundo_id": "77", "nome": nome, "nome_busca": nome, **campos}
+    base = BaseSimulada(regras, parametros, {"fundos": [fundo]})
+    r = analisar("fundo qualquer", base, HOJE, escolha={"tipo": "fundo", "id": "77"})
+    assert r["nome"] == nome
+    return r
+
+
+def _disparadas(r):
+    return [x["regra_id"] for x in r["avaliacao"]["regras_disparadas"]]
+
+
+@pytest.mark.parametrize("nome", ["Aurora FI RF Crédito Privado", "AURORA FI RF CRED PRIV LP", "Aurora RF CRÉD PRIV",
+                                  "Aurora RF Créd. Priv. LP"])
+def test_fundo_com_credito_privado_no_nome_nao_recomenda(nome, linhas_regras, linhas_parametros):
+    r = _fundo_chamado(nome, linhas_regras, linhas_parametros)
+    assert r["caracteristicas"]["eh_credito_privado"] is True and REGRA_CP in _disparadas(r)
+    assert r["avaliacao"]["veredito"] == "nao_recomenda" and r["avaliacao"]["objetivo"] is None
+    assert r["avaliacao"]["alternativa"] == "CDB pós-fixado de banco grande ou Tesouro, com vencimento no prazo do objetivo."
+
+
+@pytest.mark.parametrize("nome", ["BTG Pactual Crédito Corporativo", "Porto Seguro Soberano Referenciado DI",
+                                  "Caixa Aliança Títulos Públicos RF CP"])
+def test_fundo_sem_o_termo_no_nome_nao_e_pego(nome, linhas_regras, linhas_parametros):
+    r = _fundo_chamado(nome, linhas_regras, linhas_parametros)
+    assert r["caracteristicas"]["eh_credito_privado"] is False and REGRA_CP not in _disparadas(r)
+    assert r["avaliacao"]["veredito"] == "recomenda_com_condicao"
+
+
+def test_fundo_di_comum_mantem_o_veredito_de_antes(linhas_regras, linhas_parametros):
+    di = {"classe_fundo": "di", "liquidez_dias": 0, "rentab_vs_cdi_12m": 0.98}
+    antes = _fundo_chamado("Bradesco DI Max", [x for x in linhas_regras if x["regra_id"] != REGRA_CP],
+                           [p for p in linhas_parametros if p["chave"] != PADRAO_CREDITO_PRIVADO], **di)
+    depois = _fundo_chamado("Bradesco DI Max", linhas_regras, linhas_parametros, **di)
+    assert depois["avaliacao"] == antes["avaliacao"]
+    assert depois["avaliacao"]["veredito"] == "recomenda_com_condicao"
+    assert depois["avaliacao"]["objetivo"] == "reserva de emergência"
+
+
+def test_fundo_de_credito_privado_fora_da_base_usa_o_texto(base):
+    r = analisar("fundo de crédito privado", base, HOJE, escolha={"tipo": "nenhum"})
+    assert r["dados"] is None and r["mensagem"].endswith("pelas características informadas, a regra diz:")
+    assert r["caracteristicas"]["eh_credito_privado"] is True
+    assert r["avaliacao"]["veredito"] == "nao_recomenda" and REGRA_CP in _disparadas(r)
+
+
+def test_nome_da_base_vence_o_texto_digitado(linhas_regras, linhas_parametros):
+    fundo = {**FUNDOS[0], "fundo_id": "77", "nome": "AURORA FI RF", "nome_busca": "AURORA RENDA FIXA"}
+    r = analisar("fundo aurora crédito privado", BaseSimulada(linhas_regras, linhas_parametros, {"fundos": [fundo]}), HOJE,
+                 escolha={"tipo": "fundo", "id": "77"})
+    assert r["caracteristicas"]["eh_credito_privado"] is False
+
+
+@pytest.mark.parametrize("com_regra", [True, False], ids=["regra_ja_na_tabela", "regra_ainda_nao"])
+def test_sem_o_parametro_nada_e_pego_e_nao_da_erro(com_regra, linhas_regras, linhas_parametros):
+    """O código pode ir ao ar antes do parâmetro e da regra."""
+    regras = [x for x in linhas_regras if com_regra or x["regra_id"] != REGRA_CP]
+    parametros = [p for p in linhas_parametros if p["chave"] != PADRAO_CREDITO_PRIVADO]
+    r = _fundo_chamado("Aurora FI RF Crédito Privado", regras, parametros)
+    assert r["caracteristicas"]["eh_credito_privado"] is False and REGRA_CP not in _disparadas(r)
+    assert r["avaliacao"]["veredito"] == "recomenda_com_condicao"
+
+
+def test_padrao_de_credito_privado_invalido_e_erro_de_configuracao(linhas_regras, linhas_parametros):
+    trocados = [dict(p, valor="(") if p["chave"] == PADRAO_CREDITO_PRIVADO else p for p in linhas_parametros]
+    with pytest.raises(ConfiguracaoInvalida, match=PADRAO_CREDITO_PRIVADO):
+        _fundo_chamado("Aurora FI RF", linhas_regras, trocados)
+
+
+def test_caracteristica_de_credito_privado_so_existe_em_fundo(base):
+    assert "eh_credito_privado" not in analisar("debênture crédito privado 2030", base, HOJE)["caracteristicas"]

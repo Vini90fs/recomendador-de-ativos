@@ -63,17 +63,17 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 ### D10. Dado ausente (P7)
 - **Critério, mantido e agora explícito:**
   - dado ausente nunca gera "recomenda" pleno;
-  - **risco de crédito ausente** (segmento do emissor bancário ou porte do emissor de crédito privado) dá "não recomenda";
+  - **risco de crédito ausente** (segmento do emissor bancário, porte do emissor de crédito privado ou, desde a D53, emissores da carteira de um fundo de crédito privado) dá "não recomenda";
   - **dado de caracterização ausente** (vencimento, indexador, taxa de isento, rentabilidade ou histórico de fundo, diversificação de FII) dá "recomenda com condição";
   - a mensagem sempre começa com "Não encontrei dados de X na base".
-- **Regras derivadas que aplicam o critério:** `R43_FGC_EMISSOR_SEM_DADOS`, `R43_CREDITO_PRIVADO_SEM_DADOS`, `R43_VENCIMENTO_AUSENTE`, `R43_INDEXADOR_AUSENTE`, `R43_ISENTO_SEM_TAXA`, `R44_FUNDO_SEM_DADOS`, `R45_DIVERSIFICACAO_NAO_VERIFICADA`.
+- **Regras derivadas que aplicam o critério:** `R43_FGC_EMISSOR_SEM_DADOS`, `R43_CREDITO_PRIVADO_SEM_DADOS`, `R43_VENCIMENTO_AUSENTE`, `R43_INDEXADOR_AUSENTE`, `R43_ISENTO_SEM_TAXA`, `R44_FUNDO_SEM_DADOS`, `R45_DIVERSIFICACAO_NAO_VERIFICADA`, `R44_FUNDO_CREDITO_PRIVADO` (D53).
 - **Garantia:** dois testes de integridade dos seeds. Toda regra com `is_null` na condição tem mensagem "Não encontrei dados…" e nunca tem efeito `recomenda`.
 - **Descartada:** tratar todo dado ausente como "não recomenda". **Motivo:** isso puniria ativos bons só porque o ETL ou o texto não trouxeram um campo descritivo. O risco de crédito é a exceção, porque a 4.3 só aceita emissor comprovadamente grande.
 - **Lacunas encontradas ao aplicar o critério:** antes desta correção, um CDB sem indexador e um isento sem taxa saíam "recomenda" pleno, e um título sem vencimento caía em "sem regra aplicável". Os três agora dão "recomenda com condição".
 
 ## Decisões de implementação (consequências do contrato; aprovadas pelo usuário em 11/12/2026)
 
-- **Emissor fora da base = não recomenda:** desde D10, isso fica numa regra própria, `R43_FGC_EMISSOR_SEM_DADOS`, com a mensagem "Não encontrei dados do emissor…". `R43_FGC_NAO_E_CARTA_BRANCA` passou a disparar só quando o segmento é conhecido e não é de banco grande. O mesmo vale para crédito privado (`R43_CREDITO_PRIVADO_SEM_DADOS`).
+- **Emissor fora da base = não recomenda:** desde D10, isso fica numa regra própria, `R43_FGC_EMISSOR_SEM_DADOS`, com a mensagem "Não encontrei dados do emissor…". `R43_FGC_NAO_E_CARTA_BRANCA` passou a disparar só quando o segmento é conhecido e não é de banco grande. O mesmo vale para crédito privado (`R43_CREDITO_PRIVADO_SEM_DADOS`) e, pela denominação, para fundo de crédito privado (`R44_FUNDO_CREDITO_PRIVADO`, D53).
 - **Prazo do IR por ano:** `prazo_dias = anos_ate_vencimento × 365`, porque a entrada costuma trazer só o ano. Um título que vence no ano seguinte cai na faixa de 17,5%.
 - **Equivalente bruto só para isentos com `percentual_cdi`.** Isentos prefixados ou IPCA+ já são barrados por D3 quando são bancários, e a função `equivalente_bruto` aceita qualquer taxa se a Fase 5 precisar.
 - **Regras de carteira** (ordem de alocação 4.1, 70/30 4.1, 40/40/20 4.3, um vencimento por ano 4.3, levar ao vencimento 4.3, ≥ 50% em tijolo 4.5): o motor avalia um ativo, não uma carteira. Por isso elas entram como texto da condição ou da mensagem nas regras da classe (`R43_VARAL`, `R43_IPCA_LONGO_PRAZO`, `R45_MINIMO_TIJOLO`, `R46_FILTROS_ACAO`), não como bloqueio.
@@ -188,7 +188,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 
 ### D23. Fundo DI é classificado pela denominação
 - **Campos estruturados testados, em 3.070 fundos de renda fixa:** o indicador de desempenho "DI de um dia" marca 346 dos 377 referenciados DI, mas também 1.351 que não são. Cruzado com a classe ANBIMA de duração baixa, ainda marca 215 errados e perde 86 certos. As subclasses não têm campo para isso.
-- **Decisão:** fundo da classe Renda Fixa com "DI" e "Referenciado/Referenciada/Ref" na denominação, em qualquer ordem, e sem "Crédito Privado". Os dois padrões ficam em `padrao_nome_fundo_di` e `padrao_nome_fundo_di_exclusao`.
+- **Decisão:** fundo da classe Renda Fixa com "DI" e "Referenciado/Referenciada/Ref" na denominação, em qualquer ordem, e sem "Crédito Privado". Os dois padrões ficam em `padrao_nome_fundo_di` e `padrao_nome_fundo_di_exclusao`. O fundo com "Crédito Privado" na denominação fica como `renda_fixa` e, desde a D53, recebe "não recomenda".
 - **Por que não fere a regra 1:** o padrão procura o termo que descreve o tipo do fundo. Nenhum fundo ou instituição é citado.
 - **Na tela (Fase 6):** `classe_fundo_origem = denominacao` deve aparecer como "classificado pela denominação".
 - **Consequência:** a classe é calculada no ETL. Mudar o padrão exige alterar o CSV e rodar o ETL (D15), ao contrário dos parâmetros lidos pelo motor.
@@ -403,6 +403,18 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Alternativa de `R43_FGC_NAO_E_CARTA_BRANCA` e `R43_FGC_EMISSOR_SEM_DADOS`:** falava só em prazo, mesmo para um CDB de liquidez diária. Agora cita a reserva (os dois produtos da 4.2) e o prazo.
 - **Resultado:** nenhuma classe de fundo que o ETL ou o parser produzem fica sem veredito (conferido por teste).
 
+### D53. Fundo de crédito privado (14/12/2026, aprovada pelo usuário)
+- **Problema:** um fundo com "Crédito Privado" no nome, acima do CDI e com histórico longo, saía "recomenda com condição". Uma debênture sem dados do emissor já saía "não recomenda" (D10).
+- **Decisão:** fundo cuja denominação informa crédito privado recebe "não recomenda" (`R44_FUNDO_CREDITO_PRIVADO`, prioridade 17).
+- **Motivo:** a 4.3 só aceita crédito privado de empresa gigante, e o app não tem os emissores da carteira do fundo. Risco de crédito sem dados não é recomendado (D10).
+- **O enunciado não diz isso:** a 4.3 fala do título, não do fundo. É uma analogia, e o nome da regra diz isso na tela.
+- **Como é reconhecido:** a expressão de `padrao_nome_fundo_credito_privado` é procurada na denominação do fundo na base ou, se ele não estiver na base, no texto digitado. O resultado é a característica `eh_credito_privado`. O padrão é dado: um UPDATE muda o resultado na consulta seguinte, sem rodar o ETL.
+- **Por que não fere a regra 1:** como na D23, o padrão procura o termo que descreve o tipo do fundo. Nenhum fundo ou instituição é citado.
+- **Ordem de publicação:** primeiro o código, depois a tabela. Sem o parâmetro, o campo fica falso e nada muda.
+- **Descartada:** "recomenda com condição". **Motivo:** trataria o risco de crédito do fundo de forma mais branda que o da debênture, contra a D10.
+- **Descartada:** reaproveitar `padrao_nome_fundo_di_exclusao`, que hoje tem a mesma expressão. **Motivo:** ele serve para classificar fundo DI no ETL, e mudar um critério mudaria o outro sem querer.
+- **Limite:** só pega o que o nome informa. Pelo cadastro da CVM, são cerca de 908 de 3.207 fundos de renda fixa, uns 28%. Um fundo com crédito na carteira e sem o termo no nome continua passando, como o BTG Crédito Corporativo.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).
@@ -411,3 +423,4 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Vencimento só com o ano:** o motor não recebe dia nem mês. Um título que já venceu no próprio ano corrente só é detectado quando a data completa é conhecida (D29, D43).
 - **Imóvel rural por busca de texto:** a busca erra nos dois sentidos. Fazenda com outro nome não é marcada, e um galpão urbano chamado "Fazenda" é. Um falso positivo custa uma condição a mais, nunca uma reprovação sem o termo "Fiagro" (D35).
 - **Debênture e outros créditos privados:** não há tabela de porte de empresas, então o emissor nunca é reconhecido e a resposta é "não recomenda" por falta de dados (D36).
+- **Fundo de crédito privado é reconhecido só pelo nome:** quem tem crédito na carteira sem dizer isso na denominação não é pego (D53).

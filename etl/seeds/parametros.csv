@@ -57,3 +57,4 @@ fii_max_vacancia_confiavel,0.50,float,"Vacância acima disto fica nula, porque p
 dy_alerta_fii,0.20,float,Dividend yield de 12 meses acima disto é mostrado com aviso; não muda o veredito (decisoes.md D42). Usado pelo ETL de FII
 dy_alerta_fii_texto,"Dividend yield acima de {dy_alerta_fii:.0%} costuma vir de queda no preço da cota ou de amortização, e não de renda que se repete. Confira os últimos pagamentos antes de contar com esse valor.",str,Texto do aviso de dividend yield alto; aceita {parametro}. Usado pelo ETL de FII
 fii_max_provento_sobre_preco,0.50,float,"Provento acima desta fração do preço da véspera é atípico (devolução de capital ou erro) e anula a rentabilidade da janela (decisoes.md D42). Usado pelo ETL de FII"
+padrao_nome_fundo_credito_privado,\bCRED(ITO)? PRIV(ADO)?\b,str,"Expressão regular sobre a denominação normalizada (maiúsculas, sem acento) que marca fundo de crédito privado (decisoes.md D53). Usado pelo app a cada análise"

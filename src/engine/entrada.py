@@ -15,7 +15,7 @@ CAMPOS_TEXTO = ("classe", "tipo", "emissor", "emissor_segmento", "gestor_segment
 CAMPOS_REAIS = ("taxa", "percentual_cdi", "rentab_vs_cdi_12m", "historico_anos", "pct_cotas_fii")
 CAMPOS_INTEIROS = ("vencimento_ano", "liquidez_dias", "n_imoveis", "n_inquilinos", "n_regioes", "fiis_na_carteira",
                    "prazo_objetivo_anos")
-CAMPOS_BOOLEANOS = ("isento_ir", "eh_fic", "vencido")
+CAMPOS_BOOLEANOS = ("isento_ir", "eh_fic", "eh_credito_privado", "vencido")
 
 
 def _texto_para_numero(v: str):

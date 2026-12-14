@@ -11,7 +11,7 @@ Experimente: `CDB Banco Itaú 100% CDI liquidez diária`, `Tesouro IPCA+ 2045`, 
 ## Três garantias
 
 1. **Nenhum julgamento por nome.** Nome, ticker e CNPJ servem só para achar a linha na base. O motor recebe características (classe, segmento do emissor, indexador, vencimento etc.). `scripts/check_no_hardcode.sh` procura nomes de ativos e instituições no código e nas regras.
-2. **Regras e limites são dados.** Vivem em `gold.regras` (55) e `gold.parametros` (58).
+2. **Regras e limites são dados.** Vivem em `gold.regras` (56) e `gold.parametros` (59).
 3. **O veredito sai só do motor.** Não há LLM em nenhuma etapa do app.
 
 ## Arquitetura
@@ -157,7 +157,7 @@ databricks bundle run etl_recomendador --only bronze_bcb_sgs,silver_bcb,gold_ben
 
 **Resultado somado:** as 47 tabelas foram regravadas; 40 saíram idênticas na repetição e 7 mudaram pelas causas explicadas na segunda execução (6 do Yahoo e a `dq_checks`). A prova foi feita em duas etapas, por causa da queda do SGS, e não numa única repetição do Job completo.
 
-**Testes:** `python -m pytest` (937) e `bash scripts/check_no_hardcode.sh`.
+**Testes:** `python -m pytest` (951) e `bash scripts/check_no_hardcode.sh`.
 
 ## Como uma regra é avaliada
 
@@ -253,6 +253,7 @@ Os motivos completos estão em [docs/decisoes.md](docs/decisoes.md), nos trechos
 - **Liquidez de fundo para 2 anos ou mais:** o enunciado fala em D+30 ou mais (4.4). O app leu isso como permissão, não como exigência: um fundo que paga antes não é reprovado por isso. Em fundo de renda fixa, quando a pessoa informa esse prazo, a resposta pede para comparar com renda fixa direta ("Decisões de implementação" e D11).
 - **Um vencimento por ano, nunca tudo travado por 10 anos:** é uma regra sobre a carteira inteira (4.3), e o app avalia um ativo por vez. Por isso ela aparece só como orientação no texto da regra do varal e não muda o veredito ("Decisões de implementação").
 - **Fundo de ações comparado só com o CDI:** o enunciado pede a comparação conforme a classe e cita o Ibovespa (2.1). O app usa o CDI para todos os fundos, porque a série do Ibovespa não está na base (D25 e D26).
+- **Fundo de crédito privado:** o enunciado só aceita crédito privado de empresa gigante (4.3), mas fala do título, não do fundo. O app aplica a mesma regra, por analogia, ao fundo cuja denominação informa crédito privado e responde "não recomenda", porque não tem os emissores da carteira. O limite é o nome: um fundo com crédito na carteira, mas sem esse termo na denominação, não é pego (D53).
 
 ## Auditoria
 
