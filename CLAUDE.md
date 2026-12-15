@@ -19,7 +19,7 @@ Contexto permanente para o Claude Code. Leia este arquivo e `desafio-tecnico-rec
 ## 2. Decisões do projeto (EDITÁVEIS: confirme ou altere antes da Fase 1)
 
 - **Classes:** renda fixa bancária (CDB/LCI/LCA, características extraídas do texto + `ref_emissores`), Tesouro Direto, fundos (CVM), **FII completo** (dados, gráfico, DY). Ação: regras na tabela + reconhecimento do ticker; sem histórico, cai no fallback honesto. Se sobrar tempo, completar ação.
-- **Banco grande** = segmento prudencial **S1** do Banco Central.
+- **Banco grande** = segmento prudencial **S1 a S3** do Banco Central (parâmetro `segmentos_banco_grande`; decisão D56, 15/12/2026).
 - **Empresa gigante** (crédito privado) = **empresa listada no Ibovespa com valor de mercado acima de R$ 50 bilhões**.
 - **Benchmarks:** CDI (RF pós e fundos RF), IPCA (IPCA+), Ibovespa (ação), IFIX ou ETF proxy documentado (FII).
 - **Conflitos entre regras da filosofia:** cada decisão registrada em `docs/decisoes.md`, com a seção do enunciado citada.

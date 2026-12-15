@@ -11,7 +11,7 @@ Experimente: `CDB Banco Itaú 100% CDI liquidez diária`, `Tesouro IPCA+ 2045`, 
 ## Três garantias
 
 1. **Nenhum julgamento por nome.** Nome, ticker e CNPJ servem só para achar a linha na base. O motor recebe características (classe, segmento do emissor, indexador, vencimento etc.). `scripts/check_no_hardcode.sh` procura nomes de ativos e instituições no código e nas regras.
-2. **Regras e limites são dados.** Vivem em `gold.regras` (57) e `gold.parametros` (59).
+2. **Regras e limites são dados.** Vivem em `gold.regras` (57) e `gold.parametros` (60).
 3. **O veredito sai só do motor.** Não há LLM em nenhuma etapa do app.
 
 ## Arquitetura
@@ -157,20 +157,20 @@ databricks bundle run etl_recomendador --only bronze_bcb_sgs,silver_bcb,gold_ben
 
 **Resultado somado:** as 47 tabelas foram regravadas; 40 saíram idênticas na repetição e 7 mudaram pelas causas explicadas na segunda execução (6 do Yahoo e a `dq_checks`). A prova foi feita em duas etapas, por causa da queda do SGS, e não numa única repetição do Job completo.
 
-**Testes:** `python -m pytest` (957) e `bash scripts/check_no_hardcode.sh`.
+**Testes:** `python -m pytest` (970) e `bash scripts/check_no_hardcode.sh`.
 
 ## Como uma regra é avaliada
 
-Entrada: `LCA Banrisul 93% CDI vencimento 2029`.
+Entrada: `CDB Banco Inter 110% CDI liquidez diária`.
 
 **1. O parser extrai as características.** O emissor é procurado em `gold.ref_emissores`, que devolve o segmento do Banco Central.
 
 ```
-classe=renda_fixa_bancaria  tipo=lca  isento_ir=true  indexador=cdi
-percentual_cdi=0.93  vencimento_ano=2029  emissor_segmento=S2
+classe=renda_fixa_bancaria  tipo=cdb  indexador=cdi
+percentual_cdi=1.10  liquidez_dias=0  emissor_segmento=S3
 ```
 
-**2. O motor calcula os campos derivados**, com o ano atual recebido como argumento: 3 anos até o vencimento, IR de 15% (alíquota do CDB comparável) e equivalente bruto de 0,93 / (1 − 0,15) = 109,41% do CDI.
+**2. O motor calcula os campos derivados**, com o ano atual recebido como argumento: só os que os dados permitem. Sem vencimento nem isenção no texto, não há anos até o vencimento nem equivalente bruto.
 
 **3. Cada regra ativa da classe testa a condição.** Esta é a de `R43_FGC_NAO_E_CARTA_BRANCA` em `gold.regras`:
 
@@ -181,33 +181,32 @@ percentual_cdi=0.93  vencimento_ano=2029  emissor_segmento=S2
 ]}
 ```
 
-`segmentos_banco_grande` é uma linha de `gold.parametros` e vale `["S1"]`. S2 não está na lista, então a regra dispara. Campo ausente nunca satisfaz uma comparação.
+`segmentos_banco_grande` é uma linha de `gold.parametros` e vale `["S1", "S2", "S3"]`. S3 está na lista, então o `nin` é falso e esta regra **não** dispara; disparam `R42_RESERVA_CDB` (CDB de liquidez diária de banco grande) e `R43_FGC_BANCO_GRANDE`. Campo ausente nunca satisfaz uma comparação.
 
 **4. O motor combina os efeitos:** `nao_recomenda` vence `recomenda_com_condicao`, que vence `recomenda`.
 
 | Regra que disparou | Seção | Efeito |
 |---|---|---|
-| O FGC não é carta branca | 4.3 | **não recomenda** |
-| Varal de vencimentos | 4.3 | recomenda |
-| Isentos são comparados pelo equivalente bruto | 4.3 | recomenda |
+| Reserva: CDB de liquidez diária de banco grande | 4.2 | recomenda com condição |
+| O FGC não é carta branca: emissor é banco grande | 4.3 | recomenda |
 
-**5. Resposta: não recomenda**, com as três regras na tela e a alternativa da regra que reprovou: para a reserva, CDB de liquidez diária de banco grande ou fundo DI D+0 de instituição grande; para prazo, Tesouro ou CDB pós-fixado de banco grande, dentro do varal.
+**5. Resposta: recomenda com condição**, com as duas regras na tela e o objetivo da regra de menor prioridade que tem objetivo: reserva de emergência. A condição: use para a reserva; a rentabilidade só desempata frente a um fundo DI D+0.
 
 Se nenhuma regra dispara, a resposta é "sem regra aplicável", nunca um veredito inventado.
 
 ### Mudar um veredito com um UPDATE
 
-Para aceitar também bancos S2 como "banco grande":
+Com S1, S2 e S3 na base, o `CDB Banco Inter 110% CDI liquidez diária` sai **recomenda com condição** (reserva de emergência). Para tratar só o S1 como "banco grande":
 
 ```sql
-UPDATE arko.gold.parametros SET valor = '["S1", "S2"]' WHERE chave = 'segmentos_banco_grande';
+UPDATE arko.gold.parametros SET valor = '["S1"]' WHERE chave = 'segmentos_banco_grande';
 ```
 
-Na consulta seguinte, a mesma LCA passa a **recomenda (varal de vencimentos)**, sem mudar código nem publicar o app.
+Na consulta seguinte, o mesmo CDB passa a **não recomenda** (`R43_FGC_NAO_E_CARTA_BRANCA`), sem mudar código nem publicar o app. O app lê `gold.regras` e `gold.parametros` a cada análise, sem cache.
 
 - **Permissão:** o UPDATE exige escrita em `gold.parametros`. Quem tem só leitura não consegue rodá-lo; nesse caso, a mudança é demonstrada na apresentação.
 - **Alcance:** a tabela é a mesma que o app lê, então o UPDATE vale para todos, inclusive no app publicado, até a próxima carga ou até o valor ser restaurado.
-- **Para voltar:** o mesmo UPDATE, com `'["S1"]'`.
+- **Para voltar:** o mesmo UPDATE, com `'["S1", "S2", "S3"]'`.
 
 **O UPDATE só dura até a próxima carga**, que regrava a tabela a partir do CSV. A mudança permanente é editar `etl/seeds/parametros.csv` (ou `regras.csv`), fazer `databricks bundle deploy` e rodar a tarefa `gold_regras_parametros`. Ela valida tudo com o próprio motor antes de gravar.
 
@@ -215,9 +214,9 @@ Na consulta seguinte, a mesma LCA passa a **recomenda (varal de vencimentos)**, 
 
 Todas estão em [docs/decisoes.md](docs/decisoes.md), com a seção da filosofia, a alternativa descartada e o motivo. As principais:
 
-- **Banco grande** é o segmento prudencial **S1** do Banco Central.
+- **Banco grande** são os segmentos prudenciais **S1 a S3** do Banco Central (D56). É uma simplificação: o app não tem o porte do grupo do emissor. O Inter e o BNP Paribas, S3, contam como grandes por orientação da Arko; a mesma regra inclui as demais instituições S2 e S3.
 - **Empresa gigante** é a listada no Ibovespa com valor de mercado acima de R$ 50 bilhões. O critério está definido, mas falta a tabela de empresas (veja "O que ficou de fora").
-- **Fundo DI para a reserva × piso de 100% do CDI (D1):** a regra específica vence. Fundo DI D+0 de instituição grande serve para a reserva mesmo rendendo menos que o CDI.
+- **Fundo DI para a reserva × piso de 100% do CDI (D1):** a regra específica vence. Fundo DI D+0 de instituição grande serve para a reserva mesmo rendendo menos que o CDI, mas só a partir de 90% do CDI em 12 meses (`piso_cdi_fundo_di_reserva`, D56); abaixo disso cai no piso de 100% e é reprovado.
 - **FIC de renda fixa × fundo de fundos (D22):** a 4.4 exclui fundo de fundos, mas a maioria dos fundos DI que a 4.2 pede é FIC. FIC de renda fixa é aceito, sempre com condição; FIC de outra classe é reprovado.
 - **Reserva só aceita os dois produtos da 4.2 (D9):** por isso o Tesouro Selic sai "não recomenda" quando o pedido é para a reserva.
 - **Título que vence depois do objetivo é reprovado (D29):** a filosofia manda levar até o vencimento. Vale também para o Tesouro Selic.

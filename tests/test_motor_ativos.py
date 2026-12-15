@@ -86,11 +86,17 @@ CASOS = [
         {"R42_RESERVA_FUNDO_DI", "R44_ESCADA_LIQUIDEZ_CURTA"},
         id="fundo_di_d0_s1_abaixo_do_cdi_vale_para_reserva"),
     pytest.param(
-        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S3",
+        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S3", "gestor_segmento": "S3",
+         "rentab_vs_cdi_12m": 0.97, "historico_anos": 12},
+        "recomenda_com_condicao", "reserva de emergência",
+        {"R42_RESERVA_FUNDO_DI", "R44_ESCADA_LIQUIDEZ_CURTA"},
+        id="fundo_di_d0_s3_abaixo_do_cdi_vale_para_reserva"),
+    pytest.param(
+        {"classe": "fundo", "classe_fundo": "di", "liquidez_dias": 0, "emissor_segmento": "S4",
          "rentab_vs_cdi_12m": 0.97, "historico_anos": 12},
         "nao_recomenda", None,
         {"R44_PISO_CDI", "R44_ESCADA_LIQUIDEZ_CURTA"},
-        id="fundo_di_d0_s3_abaixo_do_cdi"),
+        id="fundo_di_d0_s4_abaixo_do_cdi"),
     pytest.param(
         {"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": "S1", "indexador": "prefixado",
          "taxa": 0.13, "vencimento_ano": 2030},
@@ -227,7 +233,7 @@ def test_mensagem_do_fgc_so_usa_dados_do_ativo_e_parametros(regras, parametros):
     r = avaliar({"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": "S4", "indexador": "cdi",
                  "percentual_cdi": 1.0, "vencimento_ano": 2029}, regras, parametros, ANO_REFERENCIA)
     mensagem = next(x["mensagem"] for x in r["regras_disparadas"] if x["regra_id"] == "R43_FGC_NAO_E_CARTA_BRANCA")
-    assert mensagem == ("Emissor com segmento prudencial S4, fora dos segmentos de banco grande (S1). "
+    assert mensagem == ("Emissor com segmento prudencial S4, fora dos segmentos de banco grande (S1, S2, S3). "
                         "O FGC não é carta branca: mesmo dentro do limite do FGC, só governo e bancos grandes.")
 
 

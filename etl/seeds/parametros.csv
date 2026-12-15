@@ -1,5 +1,5 @@
 chave,valor,tipo,descricao
-segmentos_banco_grande,"[""S1""]",json,Segmentos prudenciais do BCB considerados banco/instituição grande (CLAUDE.md seção 2)
+segmentos_banco_grande,"[""S1"", ""S2"", ""S3""]",json,"Segmentos prudenciais do BCB considerados banco/instituição grande: S1 a S3, simplificação por falta de dado de porte do grupo (decisoes.md D56)"
 segmentos_empresa_gigante,"[""gigante""]",json,Valor de emissor_segmento que marca empresa gigante (atribuído pelo ETL de referência)
 valor_mercado_min_empresa_gigante,50000000000,float,Valor de mercado mínimo (R$) de empresa do Ibovespa para ser gigante; usado pelo ETL de ref_emissores
 ano_max_vencimento,2040,int,Título com vencimento neste ano ou depois fica fora do varal (4.3)
@@ -23,6 +23,7 @@ tipos_estruturados,"[""coe"", ""estruturado""]",json,COE e produto estruturado f
 classes_fundo_rf,"[""renda_fixa"", ""di""]",json,Classes de fundo de renda fixa sujeitas ao piso de CDI (4.4)
 classes_fundo_reserva,"[""di""]",json,Classes de fundo aceitas na reserva quando D+0 de instituição grande (4.2)
 piso_cdi_fundo_rf,1.00,float,Fundo de renda fixa que entrega este múltiplo do CDI ou menos em 12 meses é reprovado (4.4)
+piso_cdi_fundo_di_reserva,0.90,float,"Fundo DI D+0 de instituição grande só serve à reserva com pelo menos este múltiplo do CDI em 12 meses; abaixo disso cai no piso de piso_cdi_fundo_rf. Limite inferior da faixa dita pela Arko (decisoes.md D56)"
 historico_min_anos_fundo,5,int,Histórico mínimo (anos) para fundo ser considerado (4.4)
 tipos_fii_excluidos,"[""desenvolvimento"", ""agro""]",json,Tipos de FII fora da filosofia (4.5)
 tipos_fii_tijolo,"[""tijolo""]",json,Tipos de FII de tijolo (4.5)

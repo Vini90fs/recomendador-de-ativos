@@ -26,7 +26,7 @@ EMISSORES = [
     {"cnpj_raiz": "90000001", "nome": "BANCO AURORA S.A.", "nome_busca": "BANCO AURORA S A",
      "aliases": "AURORA|BANCO AURORA", "emissor_segmento": "S1"},
     {"cnpj_raiz": "90000002", "nome": "BANCO CERRADO S.A.", "nome_busca": "BANCO CERRADO S A",
-     "aliases": "BANCO CERRADO|CERRADO", "emissor_segmento": "S3"},
+     "aliases": "BANCO CERRADO|CERRADO", "emissor_segmento": "S4"},
     {"cnpj_raiz": "90000006", "nome": "BANCO HORIZONTE COMERCIAL S.A.", "nome_busca": "BANCO HORIZONTE COMERCIAL S A",
      "aliases": None, "emissor_segmento": "S1"},
     {"cnpj_raiz": "90000007", "nome": "BANCO HORIZONTE DO SUL S.A.", "nome_busca": "BANCO HORIZONTE DO SUL S A",
@@ -75,7 +75,7 @@ INEDITAS = [
         "prazo_objetivo_anos": 0},
        "recomenda_com_condicao", "R42_RESERVA_CDB", objetivo="reserva de emergência"),
     _e("02_lci_banco_medio", "LCI Banco Cerrado 97 do CDI venc 03/2029",
-       {**ISENTO, "tipo": "lci", "emissor_segmento": "S3", "percentual_cdi": 0.97, "vencimento_ano": 2029},
+       {**ISENTO, "tipo": "lci", "emissor_segmento": "S4", "percentual_cdi": 0.97, "vencimento_ano": 2029},
        "nao_recomenda", "R43_FGC_NAO_E_CARTA_BRANCA"),
     _e("03_lca_equivalente_bruto", "vence em 15/08/2029, lca aurora, 88% do cdi",
        {**ISENTO, "tipo": "lca", "emissor_segmento": "S1", "percentual_cdi": 0.88, "vencimento_ano": 2029,
@@ -228,7 +228,8 @@ ENUNCIADO = {
 
 @pytest.mark.parametrize("texto, escolha, veredito, objetivo, regra, encontrado", [
     # seção 2.1
-    ("CDB Banco Inter 110% CDI liquidez diária", None, "nao_recomenda", None, "R43_FGC_NAO_E_CARTA_BRANCA", True),
+    ("CDB Banco Inter 110% CDI liquidez diária", None, "recomenda_com_condicao", "reserva de emergência",
+     "R42_RESERVA_CDB", True),
     ("Tesouro IPCA+ 2035", None, "recomenda", "varal de vencimentos", "R43_IPCA_LONGO_PRAZO", True),
     ("PETR4", None, "recomenda_com_condicao", "aposentadoria", "R46_FILTROS_ACAO", False),
     ("fundo XP Crédito Privado", 0, "nao_recomenda", None, "R44_FUNDO_CREDITO_PRIVADO", True),
@@ -275,10 +276,20 @@ def test_trocar_so_o_ticker_nao_muda_o_veredito(linhas_regras, linhas_parametros
 
 
 def test_update_em_parametro_muda_o_veredito_pelo_texto(linhas_regras, linhas_parametros):
-    trocados = [dict(p, valor='["S1", "S3"]') if p["chave"] == "segmentos_banco_grande" else p for p in linhas_parametros]
+    trocados = [dict(p, valor='["S1", "S4"]') if p["chave"] == "segmentos_banco_grande" else p for p in linhas_parametros]
     texto = "CDB Cerrado 110% CDI 2029"
     assert analisar(texto, BaseSimulada(linhas_regras, linhas_parametros), HOJE)["avaliacao"]["veredito"] == "nao_recomenda"
     assert analisar(texto, BaseSimulada(linhas_regras, trocados), HOJE)["avaliacao"]["veredito"] == "recomenda"
+
+
+def test_update_para_so_s1_muda_o_inter_de_condicao_para_nao_recomenda(linhas_regras, linhas_parametros):
+    """Exemplo do README: com S1 a S3 na base, UPDATE para ["S1"] reprova o CDB do Inter (S3)."""
+    so_s1 = [dict(p, valor='["S1"]') if p["chave"] == "segmentos_banco_grande" else p for p in linhas_parametros]
+    texto = "CDB Banco Inter 110% CDI liquidez diária"
+    antes = analisar(texto, BaseSimulada(linhas_regras, linhas_parametros, ENUNCIADO), HOJE)["avaliacao"]
+    depois = analisar(texto, BaseSimulada(linhas_regras, so_s1, ENUNCIADO), HOJE)["avaliacao"]
+    assert antes["veredito"] == "recomenda_com_condicao"
+    assert depois["veredito"] == "nao_recomenda"
 
 
 @pytest.mark.parametrize("texto, regra", [("fundo de ações", "R44_FUNDO_ACOES"), ("fundo cambial", "R41_FUNDO_CAMBIAL")])

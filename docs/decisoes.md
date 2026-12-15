@@ -10,6 +10,7 @@ em `etl/seeds/parametros.csv` (viram `gold.parametros`).
 - **Conflito:** a 4.2 aceita fundo DI D+0 de instituição grande para a reserva. A 4.4 reprova fundo de renda fixa que entrega 100% do CDI ou menos, e quase todo fundo DI rende abaixo de 100% depois da taxa.
 - **Decisão:** a regra específica vence a geral. Fundo DI D+0 de instituição grande vale para a reserva (`R42_RESERVA_FUNDO_DI`) mesmo abaixo do CDI. O piso (`R44_PISO_CDI`) vale para os outros fundos de renda fixa e para fundos DI que não sejam D+0 de instituição grande (condição `nao` sobre o caso da reserva).
 - **Descartada:** aplicar o piso a todos os fundos DI. **Motivo:** a 4.2 nunca se aplicaria na prática e a reserva só poderia ser feita por CDB, contrariando o texto.
+- **Revisada em 15/12/2026 (D56):** a isenção vale só para fundo DI D+0 de instituição grande que rende pelo menos `piso_cdi_fundo_di_reserva` (0,90) do CDI em 12 meses. Abaixo disso o fundo cai no piso de 100% e é reprovado. Rentabilidade ausente não reprova: o fundo segue com a condição de `R44_FUNDO_SEM_DADOS`.
 
 ### D2. CDB de liquidez diária de banco grande: recomenda com condição (4.2)
 - **Decisão:** `recomenda_com_condicao`, seguindo o exemplo da seção 5 do enunciado. A condição é "use para a reserva; a rentabilidade só desempata". O mesmo vale para o fundo DI D+0 (D1), por coerência.
@@ -222,6 +223,7 @@ D21 a D24 foram aprovadas pelo usuário no plano da fase. D25 e D26 são escolha
 - **Situação ao decidir:** `emissor_segmento` de fundo estava nulo, e por isso nenhum fundo DI era aceito na reserva.
 - **Decisão:** cruzar os 8 primeiros dígitos do CNPJ do **administrador** com o cadastro de instituições individuais do IF.data (BCB), que traz conglomerado prudencial e segmento S1 a S5. As DTVMs dos bancos grandes já aparecem lá com o segmento do conglomerado.
 - **Por que não o gestor:** gestora não é supervisionada pelo BCB e costuma ficar fora do cadastro. Pelo gestor, 101 fundos DI com D+0 seriam S1; pelo administrador, 226.
+- **Revisada em 15/12/2026 (D56):** "instituição grande" passou de S1 para S1 a S3. Os números desta decisão (226 fundos, 35 de 246) valem para S1.
 - **Ressalva:** cerca de 35 dos 246 fundos DI com administrador S1 têm gestora independente. A instituição grande, nesse caso, guarda e fiscaliza, mas não escolhe os ativos.
 - **Gestor:** o segmento do gestor também é gravado, e a tela mostra os dois. Gestor que não é de segmento grande gera uma condição (D36).
 - **Fonte:** API Olinda do BCB (D36). Ela respondia HTTP 500 quando esta decisão foi tomada e voltou no mesmo dia.
@@ -427,6 +429,17 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **As duas regras mantêm o teste contra `classes_fic_aceitas`:** um UPDATE nessa lista continua valendo para qualquer classe.
 - **Emissor:** `R43_FGC_EMISSOR_SEM_DADOS` escrevia "do emissor não informado", e `R43_CREDITO_PRIVADO_SEM_DADOS` repetia o cabeçalho da resposta ("Não encontrei dados de" seguido do emissor). Agora a regra diz o que falta, a tabela de porte de empresas, e cita o emissor entre parênteses.
 - **Sem regra:** a resposta deixou de dizer que o informado "não basta", o que sugeria que mais dados dariam um veredito. Agora diz que a filosofia não tem regra e que isso não é aprovação nem reprovação.
+
+### D56. Banco grande = S1 a S3 e piso de 90% do CDI para o fundo DI na reserva (15/12/2026, aprovada pelo usuário)
+- **Origem:** feedback da Arko por WhatsApp em 15/12/2026. (1) O Inter e o BNP Paribas, ambos S3 no BCB, contam como banco grande. (2) Na reserva, fundo DI D+0 de instituição grande rendendo uns 90% a 95% do CDI é aceitável; abaixo disso é "quase poupança" e fica de fora. Seções do enunciado: 4.2 (reserva: "instituição grande", "banco grande"), 4.3 (FGC não é carta branca) e 4.4 (piso de 100% do CDI).
+- **A) `segmentos_banco_grande` passa de `["S1"]` para `["S1", "S2", "S3"]`.** Afeta `R42_RESERVA_CDB`, `R42_RESERVA_FUNDO_DI`, `R42_RESERVA_SO_PRODUTOS_ACEITOS`, `R42_GESTOR_FORA_DO_CADASTRO`, `R43_FGC_NAO_E_CARTA_BRANCA` e `R43_FGC_BANCO_GRANDE`, sem mudar código.
+- **Por que S1 a S3 e não só os dois bancos:** o julgamento não pode depender do nome (regra 1), e o app não tem o porte do grupo (o BNP é grande como grupo global, mas S3 no Brasil). Dado de porte do grupo não existe na base. A faixa de segmentos é uma **simplificação por falta desse dado**. Efeito colateral: as demais 129 instituições S3 e as 43 S2 também passam a contar como grandes.
+- **Descartada:** seed de CNPJs de grupos globais com override do segmento (D36 proíbe porte digitado e a lista de grupos exigiria critério e fonte que não temos).
+- **B) Novo parâmetro `piso_cdi_fundo_di_reserva = 0.90`.** É o **limite inferior da faixa** dita pela Arko (90% a 95%). Fundo DI D+0 de instituição grande só serve à reserva com `rentab_vs_cdi_12m` maior ou igual a ele (90% exato passa). Abaixo, deixa de ser isento do piso de 100% (D1) e `R44_PISO_CDI` o reprova.
+- **Onde:** a condição entrou nas quatro regras que repetem o bloco do fundo DI D+0 de instituição grande (`R44_PISO_CDI` com `gte`; `R42_RESERVA_FUNDO_DI`, `R42_RESERVA_SO_PRODUTOS_ACEITOS` e `R42_GESTOR_FORA_DO_CADASTRO` com `nao` sobre `lt`), para as quatro concordarem.
+- **Rentabilidade ausente:** nas três regras da reserva, `nao lt` aceita o valor nulo (o motor nunca compara `None`), e o fundo mantém a condição de `R44_FUNDO_SEM_DADOS`. Usar `gte` ali reprovaria por falta de dado, o que a seção 5 do CLAUDE.md não faz sem risco de crédito.
+- **Reversível:** os dois valores são linhas de `gold.parametros`. `UPDATE arko.gold.parametros SET valor = '["S1"]' WHERE chave = 'segmentos_banco_grande'` volta ao critério antigo, e `piso_cdi_fundo_di_reserva` com `0` ou outro valor ajusta o piso. Vale até a próxima carga; o permanente é editar `etl/seeds/parametros.csv`.
+- **Alterado:** `etl/seeds/parametros.csv` (59 para 60 parâmetros), `etl/seeds/regras.csv` (57 regras, 4 editadas), seção 2 do CLAUDE.md (linha do banco grande), testes e README. D1 e D27 ganharam nota de revisão. Falta o `gold_regras_parametros` no Databricks.
 
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).

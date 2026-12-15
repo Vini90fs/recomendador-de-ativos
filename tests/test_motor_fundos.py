@@ -93,7 +93,7 @@ def test_liquidez_nula_nunca_satisfaz_regra_de_liquidez(base, prazo, regras, par
         assert r["veredito"] == "nao_recomenda"
 
 
-@pytest.mark.parametrize("gestor, avisa", [("S1", False), ("S3", True), (None, True)])
+@pytest.mark.parametrize("gestor, avisa", [("S1", False), ("S3", False), ("S4", True), (None, True)])
 def test_gestor_fora_das_instituicoes_grandes_vira_aviso_e_nao_reprova(gestor, avisa, regras, parametros):
     """D27: quem define a instituição grande é o administrador; o gestor só gera condição."""
     r, ids = _avaliar({**DI_RESERVA, "gestor_segmento": gestor, "prazo_objetivo_anos": 0}, regras, parametros)
@@ -155,7 +155,7 @@ def test_nenhuma_classe_de_fundo_fica_sem_veredito(classe, regras, parametros):
 
 # --- alternativa do emissor reprovado (D52) ----------------------------------------------------------
 
-@pytest.mark.parametrize("segmento", ["S3", None], ids=["banco_nao_grande", "emissor_sem_dados"])
+@pytest.mark.parametrize("segmento", ["S4", None], ids=["banco_nao_grande", "emissor_sem_dados"])
 def test_alternativa_do_cdb_de_liquidez_diaria_cita_reserva_e_prazo(segmento, regras, parametros):
     r, _ = _avaliar({"classe": "renda_fixa_bancaria", "tipo": "cdb", "emissor_segmento": segmento, "indexador": "cdi",
                      "percentual_cdi": 1.10, "liquidez_dias": 0}, regras, parametros)
