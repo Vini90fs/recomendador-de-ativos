@@ -441,6 +441,46 @@ Testes em `tests/test_motor_correcoes.py`, um bloco por correção.
 - **Reversível:** os dois valores são linhas de `gold.parametros`. `UPDATE arko.gold.parametros SET valor = '["S1"]' WHERE chave = 'segmentos_banco_grande'` volta ao critério antigo, e `piso_cdi_fundo_di_reserva` com `0` ou outro valor ajusta o piso. Vale até a próxima carga; o permanente é editar `etl/seeds/parametros.csv`.
 - **Alterado:** `etl/seeds/parametros.csv` (59 para 60 parâmetros), `etl/seeds/regras.csv` (57 regras, 4 editadas), seção 2 do CLAUDE.md (linha do banco grande), testes e README. D1 e D27 ganharam nota de revisão. Falta o `gold_regras_parametros` no Databricks.
 
+### D57. Limitações conhecidas aceitas na auditoria final (15/12/2026)
+Auditoria só de leitura, feita na véspera da entrega, sem achado que mude veredito por nome de ativo, exponha segredo ou derrube o app. Estas limitações foram vistas e **ficam como estão** por falta de prazo para mexer em código, regra e carga com segurança.
+
+- **(a) Prazo de IR por ano-calendário.**
+  - **O que é:** o motor calcula `(vencimento_ano - ano_ref) x 365` dias, porque só recebe o ano (D29, D43).
+  - **Impacto:** um título que vence em janeiro, dois anos adiante, pode cair numa faixa de IR menor ou maior que a real. Afeta a alíquota exibida, a mensagem do varal e o equivalente bruto dos isentos.
+  - **Por que foi aceito:** a data completa não chega ao motor, e o enunciado não pede cálculo ao dia.
+  - **Com mais tempo:** calcular `dias_ate_vencimento` fora do motor, quando houver data completa, e passá-lo como característica.
+- **(b) Carga do Yahoo tolera falhas (ver D40).**
+  - **O que é:** a carga aceita até 5% dos FIIs com falha de acesso e até 40% sem preço.
+  - **Impacto:** o FII sem preço e sem DY segue como "recomenda com condição", com aviso. O alerta fica em `gold.dq_checks`, e a etapa não para. Isso é uma exceção à letra do CLAUDE.md §3.
+  - **Por que foi aceito:** o Yahoo não é API oficial, e 117 dos 613 fundos listados não existem lá (D40). Parar a carga por isso deixaria o app sem nenhum preço.
+  - **Com mais tempo:** tolerar só `nao_encontrado` e `sem_pregao`, e parar a carga em falha de rede ou de formato.
+- **(c) Warehouse frio, sem timeout explícito.**
+  - **O que é:** a conexão com o SQL Warehouse não define timeout nem limite de tentativas.
+  - **Impacto:** com o warehouse frio, a primeira consulta leva cerca de 30 s ou mais, e o spinner pode demorar mais se ele estiver fora do ar.
+  - **Por que foi aceito:** o app trata a falha de conexão com mensagem fixa, e a espera é a do plano gratuito.
+  - **Mitigação:** acordar o warehouse antes de usar o app.
+  - **Com mais tempo:** definir timeout e limite de tentativas na conexão, para cair na mensagem de base indisponível.
+- **(d) Objetivo vindo de regra de efeito mais leve.**
+  - **O que é:** quando nenhuma regra do efeito vencedor tem `objetivo`, o objetivo exibido vem de uma regra de efeito mais leve que também disparou.
+  - **Impacto:** a linha "objetivo" pode citar um objetivo de uma regra que não decidiu o veredito. O veredito e as regras listadas não mudam.
+  - **Por que foi aceito:** é só rótulo, e mexer no motor na véspera pede nova rodada de testes.
+  - **Com mais tempo:** filtrar pelo efeito vencedor antes de escolher o objetivo, como diz o contrato do CLAUDE.md §5.
+- **(e) Aba Auditoria pública (D51).**
+  - **O que é:** a aba mostra o texto digitado das 100 consultas mais recentes com ativo identificado.
+  - **Impacto:** quem digitar dado pessoal o expõe. A tela avisa para não digitar.
+  - **Por que foi aceito:** a Arko pediu o registro das consultas, e D51 já reduz o que aparece.
+  - **Com mais tempo:** mostrar só o ativo identificado e as características, sem o texto cru.
+- **(f) Parâmetros reservados para ação.**
+  - **O que é:** `valor_mercado_min_empresa_gigante` e `segmentos_empresa_gigante` estão reservados para a classe ação e não têm uso nas regras atuais, porque não há fundamentos de ação na base.
+  - **Impacto:** alterá-los não muda nenhum veredito.
+  - **Por que foi aceito:** a classe de renda variável escolhida foi o FII (D54).
+  - **Com mais tempo:** ligar os dois a fundamentos de ação e a uma tabela de porte de empresas.
+- **(g) Banco grande = S1 a S3, sem porte do grupo (D56).**
+  - **O que é:** em 15/12/2026 a Arko disse por WhatsApp que Inter, BNP Paribas, BTG e Safra contam como banco grande e que bancos como o Master são pequenos. S1 a S3 é a aproximação que adotamos, porque o porte do grupo não está na base. Daycoval, Pan, BMG e C6 não foram classificados pela Arko e seguem a regra por segmento.
+  - **Impacto:** as demais instituições S2 e S3 também contam como grandes.
+  - **Por que foi aceito:** o julgamento não pode depender do nome (regra 1).
+  - **Com mais tempo:** trazer o porte do grupo de uma fonte pública, ligado ao CNPJ.
+
 ## Limitações a citar no README
 - **Preços e proventos de FII vêm do Yahoo Finance**, que não é API oficial. 117 dos 613 fundos listados não existem lá e aparecem como "sem histórico de preço"; todos os que negociaram nos últimos três meses existem (D40).
 - **O benchmark de FII é um ETF que replica o IFIX**, não o índice (D41).

@@ -242,7 +242,7 @@ Todas estão em [docs/decisoes.md](docs/decisoes.md), com a seção da filosofia
 - **Prazo e IR por diferença de anos:** em dezembro de 2026, um título que vence em janeiro de 2028 conta como 2 anos.
 - **Renda+ e Educa+:** a base usa o ano do último pagamento, não o do nome comercial. `Renda+ 2050` abre uma lista de títulos para escolher.
 
-As demais estão no fim de [docs/decisoes.md](docs/decisoes.md).
+As demais estão no fim de [docs/decisoes.md](docs/decisoes.md). As limitações aceitas na auditoria final estão na D57.
 
 ### Onde o app decide diferente do texto do enunciado, e por quê
 

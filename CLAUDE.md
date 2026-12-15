@@ -45,7 +45,7 @@ app/                 Streamlit
 tests/               pytest (motor, parser)
 scripts/check_no_hardcode.sh
 docs/decisoes.md     decisões e conflitos da filosofia
-docs/PROGRESSO.md    log por fase: o que foi feito, evidências, pendências
+docs/PROGRESSO.md    log por fase: o que foi feito, evidências, pendências (local, não versionado)
 README.md
 ```
 
